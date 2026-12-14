@@ -1,0 +1,167 @@
+from gorevler.temel_gorev import TemelGorev
+
+
+class IttifakYardim(TemelGorev):
+    ad = "İttifak Yardımı"
+
+    def _hata_kaydet(self, etiket: str):
+        if not self.ayarlar.get("kurallar", {}).get("hata_ekrani_kaydet", True):
+            return
+        if getattr(self, "_kayit_sayisi", 0) >= 4:
+            return
+        self._kayit_sayisi = getattr(self, "_kayit_sayisi", 0) + 1
+        try:
+            self.sifirla.hata_ekrani_kaydet(etiket)
+        except Exception:
+            pass
+
+    @staticmethod
+    def _renkli_buton_bul(kare, x1_r: float, y1_r: float, x2_r: float, y2_r: float, renk: str = "yesil"):
+        import cv2
+        import numpy as np
+
+        if kare is None:
+            return None
+        h, w = kare.shape[:2]
+        x1, y1, x2, y2 = int(w * x1_r), int(h * y1_r), int(w * x2_r), int(h * y2_r)
+        roi = kare[y1:y2, x1:x2]
+        if roi.size == 0:
+            return None
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        if renk == "mavi":
+            mask = cv2.inRange(hsv, np.array([92, 130, 140]), np.array([115, 255, 255]))
+        else:
+            mask = cv2.inRange(hsv, np.array([38, 95, 95]), np.array([86, 255, 255]))
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+        konturlar, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        en_iyi = None
+        en_buyuk = 0.0
+        for k in konturlar:
+            alan_px = cv2.contourArea(k)
+            if alan_px < int(w * h * 0.004):
+                continue
+            bx, by, bw, bh = cv2.boundingRect(k)
+            if bw < int(w * 0.16) or bh < int(h * 0.028):
+                continue
+            if alan_px > en_buyuk:
+                en_buyuk = alan_px
+                en_iyi = (int(x1 + bx + bw // 2), int(y1 + by + bh // 2))
+        return en_iyi
+
+    def _ittifak_ekraninda_mi(self, kare) -> bool:
+        if kare is None:
+            return False
+        if self.ocr.metin_bul(
+            kare,
+            ["İttifak Hediyeleri", "İttifak Yardımı", "İttifak Teknolojisi", "İttifak Mağazası", "İttifak Savaşı"],
+            bolge=None,
+            kontrast_yedek=True,
+        )[0]:
+            return True
+        return False
+
+    def _ittifak_ac(self) -> bool:
+        kare = self.adb.ekran_goruntusu_al(zorla=True)
+        if self._ittifak_ekraninda_mi(kare):
+            return True
+
+        for deneme in range(2):
+            kare = self.adb.ekran_goruntusu_al(zorla=True)
+            if kare is None:
+                return False
+            h, w = kare.shape[:2]
+            alt_roi = kare[int(h * 0.87):h, int(w * 0.16):int(w * 0.72)]
+            tiklandi = False
+            if alt_roi.size > 0:
+                for mod in (0, 2, 1):
+                    kutular = self.ocr.kutulari_oku(alt_roi, bolge=None, min_skor=0.22, kontrast=mod)
+                    konum, eslesen = self.ocr._kutularda_ara(kutular, ["İttifak", "İTTİFAK"])
+                    if konum:
+                        self.girdi.dokun(int(w * 0.16) + konum[0], int(h * 0.87) + konum[1], f'[YARDIM] "{eslesen}" menüsü açılıyor')
+                        tiklandi = True
+                        break
+            if not tiklandi:
+                konum_s, _ = self.sablon.karede_bul(kare, "ittifak.png", esik=0.70, bolge=(0, int(h * 0.85), w, h), coklu_olcek=True)
+                if konum_s:
+                    self.girdi.dokun(konum_s[0], konum_s[1], "[YARDIM] İttifak menüsü açılıyor")
+                    tiklandi = True
+                else:
+                    self.girdi.oran_dokun(0.415, 0.945, "[YARDIM] İttifak menüsü açılıyor")
+                    tiklandi = True
+
+            if tiklandi:
+                self.bekle(10.0, 10.5)
+                kare_son = self.adb.ekran_goruntusu_al(zorla=True)
+                if self._ittifak_ekraninda_mi(kare_son):
+                    return True
+            if deneme == 0:
+                self.sifirla.ana_ekrana_don(3)
+        self._hata_kaydet("ittifak_yardim_acilamadi")
+        return False
+
+    def _yardim_sekmesine_gir(self) -> bool:
+        kare = self.adb.ekran_goruntusu_al(zorla=True)
+        if kare is None:
+            return False
+        h, w = kare.shape[:2]
+        roi = kare[int(h * 0.45):int(h * 0.96), 0:w]
+        for mod in (0, 2, 1):
+            kutular = self.ocr.kutulari_oku(roi, bolge=None, min_skor=0.22, kontrast=mod)
+            konum, eslesen = self.ocr._kutularda_ara(kutular, ["İttifak Yardımı", "Yardım"])
+            if konum:
+                self.girdi.dokun(konum[0], int(h * 0.45) + konum[1], f'[YARDIM] "{eslesen}" açılıyor')
+                self.bekle(10.0, 10.5)
+                return True
+        konum_s, _ = self.sablon.karede_bul(kare, "ittifakyardm.png", esik=0.70, coklu_olcek=True)
+        if not konum_s:
+            konum_s, _ = self.sablon.karede_bul(kare, "ittifakyardim.png", esik=0.70, coklu_olcek=True)
+        if konum_s:
+            self.girdi.dokun(konum_s[0], konum_s[1], "[YARDIM] İttifak Yardımı açılıyor")
+            self.bekle(10.0, 10.5)
+            return True
+        return False
+
+    def _herkese_yardim_bas(self) -> bool:
+        kare = self.adb.ekran_goruntusu_al(zorla=True)
+        if kare is None:
+            return False
+        h, w = kare.shape[:2]
+        alt_roi = kare[int(h * 0.74):int(h * 0.96), int(w * 0.14):int(w * 0.86)]
+        hedefler = ["Herkese Yardım Et", "Herkese Yardım", "Hepsine Yardım Et", "Yardım Et"]
+        if alt_roi.size > 0:
+            for mod in (0, 2, 1):
+                kutular = self.ocr.kutulari_oku(alt_roi, bolge=None, min_skor=0.20, kontrast=mod)
+                konum, eslesen = self.ocr._kutularda_ara(kutular, hedefler)
+                if konum:
+                    self.girdi.dokun(int(w * 0.14) + konum[0], int(h * 0.74) + konum[1], f'[YARDIM] "{eslesen}" basıldı')
+                    self.bekle(10.0, 10.5)
+                    return True
+
+        if self.ocr.metin_bul(kare, ["İttifak Yardımı", "Yardım İste", "Üye"], bolge="ust", kontrast_yedek=True)[0]:
+            buton = self._renkli_buton_bul(kare, 0.18, 0.78, 0.82, 0.94, renk="yesil") or self._renkli_buton_bul(
+                kare, 0.18, 0.78, 0.82, 0.94, renk="mavi"
+            )
+            if buton:
+                self.girdi.dokun(buton[0], buton[1], "[YARDIM] Renkli Herkese Yardım butonu basıldı")
+                self.bekle(10.0, 10.5)
+                return True
+        return False
+
+    def calistir(self):
+        self.log("=== İttifak Yardımı Başlıyor ===")
+        self._kayit_sayisi = 0
+
+        if self.akilli_tikla(sablonlar=["hizliyardim.png", "el_sikisma.png", "help_quick.png"], esik=0.76, sure_sn=0.0, coklu_olcek=True):
+            self.bekle(10.0, 10.5)
+            return True
+
+        self.sifirla.ana_ekrana_don(3)
+        if not self._ittifak_ac():
+            self.log("[YARDIM] İttifak menüsü açılamadı.")
+            return False
+
+        if self._yardim_sekmesine_gir():
+            self._herkese_yardim_bas()
+
+        self.sifirla.ana_ekrana_don(4)
+        return True

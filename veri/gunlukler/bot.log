@@ -1,0 +1,29 @@
+[20:40:43] [WEB] ayarlar.yaml güncellendi.
+[20:40:44] Ana otomasyon döngüsü başlatıldı (OCR: rapidocr)
+[20:40:44] [BAŞLANGIÇ] Dünya ekranına dönülüyor...
+[20:41:14] [NAV] Dünya ekranında hazır.
+[20:42:42] === Ticaret Kamyonları Başlıyor ===
+[20:42:44] [KAMYON] Kamyon simgesi bulunamadı, güvenli çıkılıyor.
+[20:42:58] === Tam İttifak Rutini Başlıyor ===
+[20:43:13] [ORAN] [İTTİFAK] İttifak ana ekranı açılıyor -> (493, 672) -> (493, 672)
+[20:43:41] [ORAN] [İTTİFAK] İttifak ana ekranı açılıyor -> (493, 672) -> (493, 672)
+[20:44:27] [İTTİFAK] İttifak menüsü açılamadı.
+[20:44:27] [HATA KAYDI] Ekran görüntüsü kaydedildi: ittifak_acilmadi_20261207_204427.png
+[20:44:42] [İttifak Kazısı] Durum Makinesi: Mevcut ekran ITTIFAK, hedefe geçiliyor...
+[20:44:44] [SIFIRLA] Geri Oku -> (50, 892)
+[20:44:57] === Anlık İttifak Kazısı Kontrolü ===
+[20:45:10] [KAZI] Aktif kazı bildirimi görülmedi.
+[20:45:22] === İttifak Yardımı Başlıyor ===
+[20:45:34] === İttifak Hediyeleri Başlıyor ===
+[20:45:47] [ORAN] [İTTİFAK] İttifak ana ekranı açılıyor -> (493, 672) -> (493, 672)
+[20:46:44] [SIFIRLA] Geri Oku -> (50, 892)
+[20:47:26] [ORAN] [SIFIRLA] Sabit sol-alt geri oku deneniyor -> (48, 892)
+[20:47:55] [NAV] Ana ekrana dönüş (KEYCODE_BACK)
+[20:48:17] [ORAN] [İTTİFAK] İttifak ana ekranı açılıyor -> (493, 672) -> (493, 672)
+[20:48:38] [İTTİFAK] "ittifak Hediyeleri" (Hediye) -> (171, 556)
+[20:49:00] [İTTİFAK] "Premium" (Premium) -> (399, 231)
+[20:49:21] [ORAN] [İTTİFAK] Hediyelerden geri dönülüyor -> (48, 892)
+[20:49:39] [SIFIRLA] Geri Oku -> (50, 892)
+[20:50:14] [ORAN] [SIFIRLA] Sabit sol-alt geri oku deneniyor -> (48, 892)
+[20:50:44] [NAV] Ana ekrana dönüş (KEYCODE_BACK)
+[20:51:07] === İttifak Teknolojisi Başlıyor ===

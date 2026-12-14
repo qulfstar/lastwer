@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Last War Bot · ADB Koordinat Kaydedici</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121824;
+      --surface-2: #161e2d;
+      --input: #0c111b;
+      --border: #232d3f;
+      --border-soft: rgba(148, 163, 184, 0.12);
+      --text: #eef2f7;
+      --muted: #8b98ab;
+      --primary: #2589f5;
+      --primary-hover: #3b96f7;
+      --green: #16a34a;
+      --green-bg: rgba(22, 163, 74, 0.16);
+      --amber: #eab308;
+      --red: #dc2626;
+      --red-bg: rgba(220, 38, 38, 0.14);
+      --mono: "JetBrains Mono", "IBM Plex Mono", Consolas, ui-monospace, monospace;
+      --sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #06101f;
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: #1c2638; border-color: #34435d; }
+    .btn-sm { height: 30px; padding: 0 10px; font-size: 11px; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-danger { background: rgba(220, 38, 38, 0.14); border-color: rgba(220, 38, 38, 0.45); color: #fca5a5; }
+    .btn-danger:hover { background: rgba(220, 38, 38, 0.25); }
+    .btn.active { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+
+    .status-text {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 6px;
+      white-space: nowrap;
+    }
+    .status-text.ok { color: #86efac; }
+    .status-text.err { color: #fca5a5; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(340px, 460px) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .panel-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .stage-toolbar {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      height: 28px;
+      padding: 0 12px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .row-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 90px 95px;
+      gap: 8px;
+    }
+
+    .field-lbl {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .ctrl-input, .ctrl-select {
+      width: 100%;
+      height: 32px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 0 10px;
+      font-size: 12px;
+      outline: none;
+    }
+    .ctrl-input.mono {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .ctrl-input:focus, .ctrl-select:focus { border-color: var(--primary); }
+
+    .stage-wrap {
+      padding: 14px;
+      background: #080c13;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .screen-frame {
+      position: relative;
+      width: 100%;
+      max-width: 390px;
+      background: #05080d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: crosshair;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .screen-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      pointer-events: none;
+    }
+
+    .screen-empty {
+      min-height: 520px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .overlay-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .coord-readout {
+      width: 100%;
+      max-width: 390px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: #cbd5e1;
+      padding: 8px 10px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .right-actions {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 480px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #0e1420;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: middle;
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .mono-cell {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: #cbd5e1;
+    }
+
+    .code-box {
+      border-top: 1px solid var(--border);
+      background: #090d15;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .code-pre {
+      margin: 0;
+      padding: 12px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: #93c5fd;
+      max-height: 210px;
+      overflow: auto;
+      white-space: pre;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #141c2b;
+      border: 1px solid var(--primary);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      display: none;
+      z-index: 90;
+    }
+    .toast.err {
+      border-color: var(--red);
+      color: #fca5a5;
+    }
+
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+      .field-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">LW</div>
+        <div>
+          <div class="brand-title">ADB Koordinat Kaydedici</div>
+          <div id="lblMeta" class="brand-sub">Hedef: — · Çözünürlük: 720×1280</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <span id="lblAdbDurum" class="status-text">ADB kontrol ediliyor</span>
+        <button type="button" class="btn btn-sm" onclick="ekraniYenile(true)">Ekranı Yenile</button>
+        <select id="cmbOtoYenile" class="ctrl-select" style="width:132px;height:30px;font-size:11px" onchange="otoYenileAyarla()">
+          <option value="0">Oto Yenile: Kapalı</option>
+          <option value="1500" selected>Oto Yenile: 1.5 sn</option>
+          <option value="3000">Oto Yenile: 3 sn</option>
+        </select>
+        <button type="button" class="btn btn-sm" onclick="geriTusuGonder()">Geri Tuşu</button>
+        <button type="button" class="btn btn-sm" onclick="anaUsGonder()">Ana Üsse Dön</button>
+        <a href="/" class="btn btn-sm btn-primary">Kontrol Paneline Dön</a>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Sol: Canlı ADB Ekranı -->
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Canlı ADB Ekranı</span>
+          <span class="brand-sub">Fare ile tıkla veya sürükle</span>
+        </div>
+
+        <div class="stage-toolbar">
+          <div class="row-wrap">
+            <div class="segmented" role="group" aria-label="Kayıt Modu">
+              <button id="btnModTap" type="button" class="seg-btn active" onclick="modSec('tap')">Tek Tıklama (Tap)</button>
+              <button id="btnModSwipe" type="button" class="seg-btn" onclick="modSec('swipe')">Sürükle (Swipe)</button>
+            </div>
+
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1;cursor:pointer">
+              <input id="chkCihazaGonder" type="checkbox" checked style="accent-color:#2589f5" />
+              Cihaza da tıkla / kaydır
+            </label>
+          </div>
+
+          <div class="field-grid">
+            <div>
+              <label class="field-lbl" for="inpEtiket">Koordinat Adı / Etiketi</label>
+              <input id="inpEtiket" class="ctrl-input" type="text" placeholder="Örn. Kışla İkonu" />
+            </div>
+            <div>
+              <label class="field-lbl" for="inpBekle">Bekle (sn)</label>
+              <input id="inpBekle" class="ctrl-input mono" type="number" step="0.5" min="0.2" max="60" value="1.5" />
+            </div>
+            <div>
+              <label class="field-lbl" for="inpSureMs">Sürükle (ms)</label>
+              <input id="inpSureMs" class="ctrl-input mono" type="number" step="50" min="300" max="5000" value="700" />
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-wrap">
+          <div id="screenFrame" class="screen-frame">
+            <img id="adbImg" alt="Canlı ADB Ekranı" style="display:none" />
+            <div id="screenEmpty" class="screen-empty">
+              <div>Canlı ADB ekranı bekleniyor.</div>
+              <div style="color:#64748b">Emülatör bağlıysa "Ekranı Yenile"ye basın.</div>
+              <button type="button" class="btn btn-sm btn-primary" onclick="ekraniYenile(true)">Görüntüyü Çek</button>
+            </div>
+            <svg id="pinOverlay" class="overlay-svg" viewBox="0 0 720 1280" preserveAspectRatio="none"></svg>
+          </div>
+
+          <div class="coord-readout">
+            <span id="lblHoverPx">Piksel: — , —</span>
+            <span id="lblHoverOran">Oran: — , —</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sağ: Kayıtlı Koordinatlar ve Kod Üretici -->
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Kayıtlı Koordinatlar (<span id="lblKayitSayi" style="font-family:var(--mono)">0</span>)</span>
+          <span class="brand-sub">veri/kayitli_koordinatlar.json</span>
+        </div>
+
+        <div class="right-actions">
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <button type="button" class="btn btn-sm btn-primary" onclick="makroyaAktar(false)">makro.json'a Ekle</button>
+            <button type="button" class="btn btn-sm" onclick="makroyaAktar(true)">makro.json Üzerine Yaz</button>
+            <button type="button" class="btn btn-sm" onclick="jsonIndir()">JSON İndir</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-danger" onclick="listeyiTemizle()">Tümünü Temizle</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Etiket</th>
+                <th>Tür</th>
+                <th>Piksel</th>
+                <th>Oran (oran_dokun)</th>
+                <th>Bekle</th>
+                <th style="text-align:right">İşlemler</th>
+              </tr>
+            </thead>
+            <tbody id="coordBody">
+              <tr>
+                <td colspan="7" style="text-align:center;color:var(--muted);padding:32px 16px">
+                  Henüz koordinat kaydedilmedi. Soldaki ADB ekranına tıklayarak ilk noktayı ekleyin.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-box">
+          <div class="row-wrap">
+            <span class="panel-title">Hazır Python Kodu (Görev Dosyalarına Yapıştırmak İçin)</span>
+            <button type="button" class="btn btn-sm" onclick="tumKoduKopyala()">Kodu Kopyala</button>
+          </div>
+          <pre id="codePreview" class="code-pre"># Henüz kayıtlı koordinat yok.</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let kayitlar = [];
+    let aktifMod = "tap";
+    let cihazW = 720;
+    let cihazH = 1280;
+    let otoTimer = null;
+    let hoverPt = null;
+    let dragStart = null;
+    let dragEnd = null;
+    let ekranYukleniyor = false;
+
+    const frameEl = document.getElementById("screenFrame");
+    const imgEl = document.getElementById("adbImg");
+    const emptyEl = document.getElementById("screenEmpty");
+    const svgEl = document.getElementById("pinOverlay");
+
+    function bildirim(msg, hata = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast" + (hata ? " err" : "");
+      el.style.display = "block";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = "none"; }, 3000);
+    }
+
+    async function api(url, method = "GET", body = null) {
+      const opts = { method };
+      if (body !== null) {
+        opts.headers = { "Content-Type": "application/json" };
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(url, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok && data.mesaj) {
+        bildirim(data.mesaj, true);
+      }
+      return { ok: res.ok, data };
+    }
+
+    function modSec(mod) {
+      aktifMod = mod;
+      document.getElementById("btnModTap").classList.toggle("active", mod === "tap");
+      document.getElementById("btnModSwipe").classList.toggle("active", mod === "swipe");
+    }
+
+    function istemciToPiksel(clientX, clientY) {
+      const hedefEl = imgEl.style.display !== "none" ? imgEl : frameEl;
+      const rect = hedefEl.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      const ny = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
+      return {
+        x: Math.round(nx * cihazW),
+        y: Math.round(ny * cihazH),
+        rx: Number(nx.toFixed(4)),
+        ry: Number(ny.toFixed(4)),
+      };
+    }
+
+    function overlayCiz() {
+      svgEl.setAttribute("viewBox", `0 0 ${cihazW} ${cihazH}`);
+      let html = "";
+
+      // Kayıtlı pinler ve sürükleme okları
+      kayitlar.forEach((k, idx) => {
+        const no = idx + 1;
+        if (k.tur === "swipe") {
+          html += `
+            <line x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}" stroke="#eab308" stroke-width="4" stroke-dasharray="10 6" />
+            <circle cx="${k.x1}" cy="${k.y1}" r="14" fill="#0b0f17" stroke="#eab308" stroke-width="3" />
+            <text x="${k.x1}" y="${k.y1 + 5}" fill="#fde047" font-size="15" font-weight="700" text-anchor="middle" font-family="monospace">${no}</text>
+            <circle cx="${k.x2}" cy="${k.y2}" r="9" fill="#eab308" />
+          `;
+        } else {
+          html += `
+            <circle cx="${k.x}" cy="${k.y}" r="16" fill="rgba(37,137,245,0.22)" stroke="#2589f5" stroke-width="3" />
+            <circle cx="${k.x}" cy="${k.y}" r="4" fill="#ffffff" />
+            <rect x="${Math.min(cihazW - 44, k.x + 12)}" y="${Math.max(4, k.y - 24)}" width="30" height="22" rx="4" fill="#0b0f17" stroke="#2589f5" stroke-width="1.5" />
+            <text x="${Math.min(cihazW - 29, k.x + 27)}" y="${Math.max(19, k.y - 9)}" fill="#eef2f7" font-size="13" font-weight="700" text-anchor="middle" font-family="monospace">#${no}</text>
+          `;
+        }
+      });
+
+      // Aktif sürükleme önizlemesi
+      if (dragStart && dragEnd) {
+        html += `
+          <line x1="${dragStart.x}" y1="${dragStart.y}" x2="${dragEnd.x}" y2="${dragEnd.y}" stroke="#22c55e" stroke-width="4" />
+          <circle cx="${dragStart.x}" cy="${dragStart.y}" r="10" fill="rgba(34,197,94,0.35)" stroke="#22c55e" stroke-width="2" />
+          <circle cx="${dragEnd.x}" cy="${dragEnd.y}" r="10" fill="#22c55e" />
+        `;
+      }
+
+      // Canlı crosshair çizgileri
+      if (hoverPt) {
+        html += `
+          <line x1="${hoverPt.x}" y1="0" x2="${hoverPt.x}" y2="${cihazH}" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" stroke-dasharray="6 6" />
+          <line x1="0" y1="${hoverPt.y}" x2="${cihazW}" y2="${hoverPt.y}" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" stroke-dasharray="6 6" />
+        `;
+      }
+
+      svgEl.innerHTML = html;
+    }
+
+    function pythonKoduUret() {
+      if (!kayitlar.length) return "# Henüz kayıtlı koordinat yok.";
+      return kayitlar.map((k, idx) => {
+        const ad = (k.ad || `Adım ${idx + 1}`).replace(/"/g, '\\"');
+        const bekle = Number(k.bekle || 1.5).toFixed(1);
+        if (k.tur === "swipe") {
+          return `self.girdi.oran_kaydir(${k.rx1.toFixed(3)}, ${k.ry1.toFixed(3)}, ${k.rx2.toFixed(3)}, ${k.ry2.toFixed(3)}, ${k.sure_ms}, "${ad}")\nself.bekle(${bekle}, ${(Number(bekle) + 0.4).toFixed(1)})`;
+        }
+        return `self.girdi.oran_dokun(${k.rx.toFixed(3)}, ${k.ry.toFixed(3)}, "${ad}")  # (${k.x}, ${k.y})\nself.bekle(${bekle}, ${(Number(bekle) + 0.4).toFixed(1)})`;
+      }).join("\n");
+    }
+
+    function kayitlariCiz() {
+      document.getElementById("lblKayitSayi").textContent = kayitlar.length;
+      document.getElementById("codePreview").textContent = pythonKoduUret();
+      overlayCiz();
+
+      const tbody = document.getElementById("coordBody");
+      if (!kayitlar.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align:center;color:var(--muted);padding:32px 16px">
+              Henüz koordinat kaydedilmedi. Soldaki ADB ekranına tıklayarak ilk noktayı ekleyin.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = "";
+      kayitlar.forEach((k, idx) => {
+        const tr = document.createElement("tr");
+        const pikselMetin = k.tur === "swipe"
+          ? `${k.x1},${k.y1} → ${k.x2},${k.y2}`
+          : `${k.x}, ${k.y}`;
+        const oranMetin = k.tur === "swipe"
+          ? `${k.rx1.toFixed(3)},${k.ry1.toFixed(3)} → ${k.rx2.toFixed(3)},${k.ry2.toFixed(3)}`
+          : `${k.rx.toFixed(3)}, ${k.ry.toFixed(3)}`;
+
+        tr.innerHTML = `
+          <td class="mono-cell">#${idx + 1}</td>
+          <td style="font-weight:600;color:#eef2f7">${k.ad}</td>
+          <td class="mono-cell">${k.tur === "swipe" ? "Sürükle" : "Tıkla"}</td>
+          <td class="mono-cell">${pikselMetin}</td>
+          <td class="mono-cell" style="color:#7dd3fc">${oranMetin}</td>
+          <td class="mono-cell">${Number(k.bekle || 1.5).toFixed(1)}s</td>
+          <td style="text-align:right;white-space:nowrap"></td>
+        `;
+
+        const actionCell = tr.lastElementChild;
+        const btnTest = document.createElement("button");
+        btnTest.type = "button";
+        btnTest.className = "btn btn-sm";
+        btnTest.textContent = "Test Et";
+        btnTest.style.marginRight = "4px";
+        btnTest.onclick = () => kayitTestEt(k);
+
+        const btnCopy = document.createElement("button");
+        btnCopy.type = "button";
+        btnCopy.className = "btn btn-sm";
+        btnCopy.textContent = "Kopyala";
+        btnCopy.style.marginRight = "4px";
+        btnCopy.onclick = () => satirKoduKopyala(k);
+
+        const btnDel = document.createElement("button");
+        btnDel.type = "button";
+        btnDel.className = "btn btn-sm btn-danger";
+        btnDel.textContent = "Sil";
+        btnDel.onclick = () => kayitSil(k.id);
+
+        actionCell.append(btnTest, btnCopy, btnDel);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function kayitEkle(payload) {
+      const etiketInput = document.getElementById("inpEtiket");
+      const bekle = Number(document.getElementById("inpBekle").value) || 1.5;
+      const etiket = etiketInput.value.trim() || `${payload.tur === "swipe" ? "Sürükle" : "Nokta"} #${kayitlar.length + 1}`;
+      const tam = { ...payload, ad: etiket, bekle, ekran_w: cihazW, ekran_h: cihazH };
+
+      const cihazaGonder = document.getElementById("chkCihazaGonder").checked;
+      if (cihazaGonder) {
+        if (payload.tur === "swipe") {
+          await api("api/kaydir", "POST", { x1: payload.x1, y1: payload.y1, x2: payload.x2, y2: payload.y2, sure_ms: payload.sure_ms });
+        } else {
+          await api("api/dokun", "POST", { x: payload.x, y: payload.y });
+        }
+      }
+
+      const { ok, data } = await api("api/koordinatlar", "POST", tam);
+      if (ok && Array.isArray(data.koordinatlar)) {
+        kayitlar = data.koordinatlar;
+        etiketInput.value = "";
+        kayitlariCiz();
+        bildirim(`Kaydedildi: ${etiket}`);
+        if (cihazaGonder) {
+          setTimeout(() => ekraniYenile(true), 450);
+        }
+      }
+    }
+
+    async function kayitTestEt(k) {
+      if (k.tur === "swipe") {
+        const { ok } = await api("api/kaydir", "POST", { x1: k.x1, y1: k.y1, x2: k.x2, y2: k.y2, sure_ms: k.sure_ms || 700 });
+        if (ok) bildirim(`Kaydırma test edildi: ${k.ad}`);
+      } else {
+        const { ok } = await api("api/dokun", "POST", { x: k.x, y: k.y });
+        if (ok) bildirim(`Tıklama test edildi: ${k.ad} (${k.x}, ${k.y})`);
+      }
+      setTimeout(() => ekraniYenile(true), 500);
+    }
+
+    function panoyaKopyala(metin, mesaj) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(metin).then(() => bildirim(mesaj)).catch(() => yedekKopyala(metin, mesaj));
+      } else {
+        yedekKopyala(metin, mesaj);
+      }
+    }
+
+    function yedekKopyala(metin, mesaj) {
+      const ta = document.createElement("textarea");
+      ta.value = metin;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      bildirim(mesaj);
+    }
+
+    function satirKoduKopyala(k) {
+      const ad = (k.ad || "Adım").replace(/"/g, '\\"');
+      const kod = k.tur === "swipe"
+        ? `self.girdi.oran_kaydir(${k.rx1.toFixed(3)}, ${k.ry1.toFixed(3)}, ${k.rx2.toFixed(3)}, ${k.ry2.toFixed(3)}, ${k.sure_ms}, "${ad}")`
+        : `self.girdi.oran_dokun(${k.rx.toFixed(3)}, ${k.ry.toFixed(3)}, "${ad}")  # (${k.x}, ${k.y})`;
+      panoyaKopyala(kod, `Kopyalandı: ${k.ad}`);
+    }
+
+    function tumKoduKopyala() {
+      panoyaKopyala(pythonKoduUret(), "Tüm Python kodları panoya kopyalandı");
+    }
+
+    async function kayitSil(id) {
+      const { ok, data } = await api("api/koordinatlar", "DELETE", { id });
+      if (ok && Array.isArray(data.koordinatlar)) {
+        kayitlar = data.koordinatlar;
+        kayitlariCiz();
+      }
+    }
+
+    async function listeyiTemizle() {
+      const { ok } = await api("api/koordinatlar", "DELETE", {});
+      if (ok) {
+        kayitlar = [];
+        kayitlariCiz();
+        bildirim("Tüm kayıtlı koordinatlar temizlendi");
+      }
+    }
+
+    async function makroyaAktar(ustuneYaz) {
+      const { ok, data } = await api("api/koordinatlar/makroya_aktar", "POST", { ustune_yaz: ustuneYaz });
+      if (ok) {
+        bildirim(data.mesaj || "makro.json güncellendi");
+      }
+    }
+
+    function jsonIndir() {
+      const blob = new Blob([JSON.stringify(kayitlar, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "kayitli_koordinatlar.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function geriTusuGonder() {
+      const { ok } = await api("api/geri_tusu", "POST", {});
+      if (ok) {
+        bildirim("Android geri tuşu gönderildi");
+        setTimeout(() => ekraniYenile(true), 500);
+      }
+    }
+
+    async function anaUsGonder() {
+      const { ok, data } = await api("api/bakim", "POST", { islem: "ana_ekran" });
+      if (ok) {
+        bildirim(data.mesaj || "Ana üsse dönülüyor");
+        setTimeout(() => ekraniYenile(true), 1200);
+      }
+    }
+
+    async function ekraniYenile(zorla = false) {
+      if (ekranYukleniyor && !zorla) return;
+      ekranYukleniyor = true;
+      try {
+        const res = await fetch(`api/ekran.png?t=${Date.now()}${zorla ? "&zorla=1" : ""}`);
+        if (!res.ok || res.status === 204) {
+          ekranYukleniyor = false;
+          return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        imgEl.onload = () => {
+          if (imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+            cihazW = imgEl.naturalWidth;
+            cihazH = imgEl.naturalHeight;
+            document.getElementById("lblMeta").textContent = `${document.getElementById("lblMeta").dataset.hedef || "ADB"} · Çözünürlük: ${cihazW}×${cihazH}`;
+          }
+          imgEl.style.display = "block";
+          emptyEl.style.display = "none";
+          overlayCiz();
+          URL.revokeObjectURL(url);
+        };
+        imgEl.src = url;
+      } catch (e) {
+      } finally {
+        ekranYukleniyor = false;
+      }
+    }
+
+    async function baslangicYukle() {
+      try {
+        const [{ ok: okD, data: d }, { ok: okK, data: kData }] = await Promise.all([
+          api("api/durum"),
+          api("api/koordinatlar"),
+        ]);
+        if (okD) {
+          const hedef = d.adb_hedefi || "android-oyun:5555";
+          const meta = document.getElementById("lblMeta");
+          meta.dataset.hedef = `Hedef: ${hedef}`;
+          if (d.cihaz_boyutu && d.cihaz_boyutu.w && d.cihaz_boyutu.h) {
+            cihazW = d.cihaz_boyutu.w;
+            cihazH = d.cihaz_boyutu.h;
+          }
+          meta.textContent = `Hedef: ${hedef} · Çözünürlük: ${cihazW}×${cihazH}`;
+          const lbl = document.getElementById("lblAdbDurum");
+          lbl.textContent = d.adb_bagli ? "ADB Bağlı" : "ADB Bağlı Değil";
+          lbl.className = "status-text " + (d.adb_bagli ? "ok" : "err");
+        }
+        if (okK && Array.isArray(kData.koordinatlar)) {
+          kayitlar = kData.koordinatlar;
+          kayitlariCiz();
+        }
+      } catch (e) {}
+    }
+
+    function otoYenileAyarla() {
+      if (otoTimer) clearInterval(otoTimer);
+      const ms = Number(document.getElementById("cmbOtoYenile").value);
+      if (ms > 0) {
+        otoTimer = setInterval(() => ekraniYenile(false), ms);
+      }
+    }
+
+    // Fare olayları: hover crosshair + tap + swipe
+    frameEl.addEventListener("mousemove", (e) => {
+      const pt = istemciToPiksel(e.clientX, e.clientY);
+      hoverPt = pt;
+      document.getElementById("lblHoverPx").textContent = `Piksel: ${pt.x}, ${pt.y}`;
+      document.getElementById("lblHoverOran").textContent = `Oran: ${pt.rx.toFixed(3)}, ${pt.ry.toFixed(3)}`;
+      if (dragStart && aktifMod === "swipe") {
+        dragEnd = pt;
+      }
+      overlayCiz();
+    });
+
+    frameEl.addEventListener("mouseleave", () => {
+      hoverPt = null;
+      dragStart = null;
+      dragEnd = null;
+      overlayCiz();
+    });
+
+    frameEl.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      const pt = istemciToPiksel(e.clientX, e.clientY);
+      if (aktifMod === "swipe") {
+        dragStart = pt;
+        dragEnd = pt;
+        overlayCiz();
+      } else {
+        kayitEkle({ tur: "tap", x: pt.x, y: pt.y });
+      }
+    });
+
+    window.addEventListener("mouseup", (e) => {
+      if (!dragStart || aktifMod !== "swipe") return;
+      const pt = istemciToPiksel(e.clientX, e.clientY);
+      const bas = dragStart;
+      dragStart = null;
+      dragEnd = null;
+      overlayCiz();
+      const mesafe = Math.hypot(pt.x - bas.x, pt.y - bas.y);
+      if (mesafe < 15) {
+        kayitEkle({ tur: "tap", x: pt.x, y: pt.y });
+      } else {
+        const sureMs = Number(document.getElementById("inpSureMs").value) || 700;
+        kayitEkle({ tur: "swipe", x1: bas.x, y1: bas.y, x2: pt.x, y2: pt.y, sure_ms: sureMs });
+      }
+    });
+
+    baslangicYukle();
+    ekraniYenile(true);
+    otoYenileAyarla();
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+Bu klasör OpenCV şablon görselleri (.png) içindir:
+- ui_ortak/       -> carpi.png, x.png, geri_oku.png, ok.png, tumunu_al.png, dunya_butonu.png
+- us_ikonlari/    -> ittifak.png, el_sikisma.png, basparmak.png, vip.png, kisla.png, kalkan.png, cekic.png, askeri_sekme.png, kisla_kart.png, silah_ikonu.png, egit_butonu.png
+- dunya_ikonlari/ -> buyutec.png, ralli_bayrak.png, kamyon_ikon.png, gizli_gorev_ikonu.png, radar.png, dig_chat.png
+- etkinlikler/    -> aranan_patron.png, ittifak_savasi.png, zombi_istilasi.png, arms_race_icon.png
+
+Not: Eski templates_img/ klasörünüzdeki şablonlar da otomatik olarak tanınmaya devam eder.
+İlk kurulumda boş klasör hatası görmemek için en azından carpi.png, geri_oku.png ve buyutec.png görsellerini 1-tık kırpıcıyla ekleyin.

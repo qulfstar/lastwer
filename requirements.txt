@@ -1,0 +1,10 @@
+Flask>=3.0.0
+PyYAML>=6.0.1
+opencv-python-headless>=4.9.0
+numpy>=1.26.0
+rapidocr>=2.0.0
+onnxruntime>=1.19.0
+# Masaüstü (PyQt5) penceresi yalnızca masaüstü sistemlerde gereklidir:
+# pip install -r requirements-masaustu.txt
+# İsteğe bağlı yedek OCR:
+# easyocr>=1.7.1

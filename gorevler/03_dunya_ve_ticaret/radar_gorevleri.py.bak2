@@ -1,0 +1,398 @@
+from gorevler.temel_gorev import TemelGorev
+
+
+class RadarGorevleri(TemelGorev):
+    ad = "Radar Görevleri"
+
+    @staticmethod
+    def _mavi_alt_buton_bul(kare):
+        import cv2
+        import numpy as np
+
+        if kare is None:
+            return None
+        h, w = kare.shape[:2]
+        x1, y1, x2, y2 = int(w * 0.28), int(h * 0.84), int(w * 0.72), int(h * 0.96)
+        roi = kare[y1:y2, x1:x2]
+        if roi.size == 0:
+            return None
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        mavi = cv2.inRange(hsv, np.array([90, 130, 140]), np.array([116, 255, 255]))
+        if cv2.countNonZero(mavi) / max(1, roi.shape[0] * roi.shape[1]) < 0.22:
+            return None
+        ys, xs = np.where(mavi > 0)
+        return int(x1 + xs.mean()), int(y1 + ys.mean())
+
+    @staticmethod
+    def _ipucu_yesil_onayla_bul(kare):
+        import cv2
+        import numpy as np
+
+        if kare is None:
+            return None
+        h, w = kare.shape[:2]
+        x1, y1, x2, y2 = int(w * 0.50), int(h * 0.62), int(w * 0.86), int(h * 0.76)
+        roi = kare[y1:y2, x1:x2]
+        if roi.size == 0:
+            return None
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        yesil = cv2.inRange(hsv, np.array([42, 110, 100]), np.array([86, 255, 255]))
+        if cv2.countNonZero(yesil) / max(1, roi.shape[0] * roi.shape[1]) < 0.20:
+            return None
+        ys, xs = np.where(yesil > 0)
+        return int(x1 + xs.mean()), int(y1 + ys.mean())
+
+    def _ipucu_onayla_tikla(self):
+        kare = self.adb.ekran_goruntusu_al(zorla=True)
+        if kare is None:
+            return False
+        h, w = kare.shape[:2]
+        ipucu_acik = self.ocr.metin_bul(
+            kare,
+            ["İpucu", "Devam edelim mi", "hatırlatma", "İttifak Düello", "radar görevi ödüllerini"],
+            bolge="orta",
+            kontrast_yedek=False,
+        )[0]
+        if not ipucu_acik:
+            return False
+
+        # Sağ yarıdaki yeşil "Onayla" butonu (asla soldaki sarı "İptal Et"e basma)
+        sag_alan = (int(w * 0.48), int(h * 0.60), int(w * 0.88), int(h * 0.78))
+        konum_tpl, _ = self.sablon.karede_bul(kare, "onayla.png", esik=0.72, bolge=sag_alan, coklu_olcek=True)
+        if konum_tpl:
+            self.girdi.dokun(konum_tpl[0], konum_tpl[1], "[RADAR] İpucu -> Onayla (şablon)")
+            return True
+
+        roi = kare[int(h * 0.60):int(h * 0.78), int(w * 0.48):int(w * 0.88)]
+        for mod in (0, 2, 1):
+            kutular = self.ocr.kutulari_oku(roi, bolge=None, min_skor=0.22, kontrast=mod)
+            konum, eslesen = self.ocr._kutularda_ara(kutular, ["Onayla", "Tamam", "Evet"])
+            if konum:
+                self.girdi.dokun(int(w * 0.48) + konum[0], int(h * 0.60) + konum[1], f'[RADAR] İpucu -> "{eslesen}"')
+                return True
+
+        yesil = self._ipucu_yesil_onayla_bul(kare)
+        if yesil:
+            self.girdi.dokun(yesil[0], yesil[1], "[RADAR] İpucu -> Onayla (yeşil)")
+            return True
+        return False
+
+    def _tumunu_al_tikla(self, sure_sn: float = 1.5) -> bool:
+        if self.akilli_tikla(
+            metin=["Tümünü Al", "Hepsini Topla", "Tümünü Topla", "Hepsini Al", "Ödülü Al", "Ödülleri Al"],
+            sablonlar=["tumunu_al.png", "tmn_al.png"],
+            bolge="alt",
+            esik=0.70,
+            sure_sn=sure_sn,
+            coklu_olcek=True,
+            ocr_oncelik=True,
+            kontrast_yedek=True,
+        ):
+            self.bekle(10.0, 10.5)
+            if self._ipucu_onayla_tikla():
+                self.bekle(10.0, 10.5)
+            kare_odul = self.adb.ekran_goruntusu_al(zorla=True)
+            if kare_odul is not None and self.ocr.metin_bul(kare_odul, ["TEBRİKLER", "Tebrikler", "Kazanıldı"], bolge="orta", kontrast_yedek=False)[0]:
+                self.girdi.oran_dokun(0.50, 0.86, "[RADAR] Ödül penceresi kapatılıyor")
+                self.bekle(10.0, 10.5)
+            if self.akilli_tikla(metin=["Devam Et", "Tamam", "Kapat"], bolge="alt", sure_sn=0.0, ocr_oncelik=True):
+                self.bekle(10.0, 10.5)
+            return True
+        return False
+
+    def _hizli_yurutme_tikla(self, sure_sn: float = 2.0) -> bool:
+        if self.akilli_tikla(
+            metin=["Hızlı Yürütme", "Hizl Yürütme", "Hızlı Yürüt", "Hizl Yurutme", "Yürütme", "Hizl"],
+            sablonlar=["hizli_yurutme.png"],
+            bolge="alt",
+            esik=0.72,
+            sure_sn=sure_sn,
+            coklu_olcek=True,
+            ocr_oncelik=True,
+            kontrast_yedek=True,
+        ):
+            return True
+        kare = self.adb.ekran_goruntusu_al(zorla=True)
+        if kare is not None and self.ocr.metin_bul(
+            kare, ["Enerji gerektirir", "tamamlayabilirsiniz", "Hizl"], bolge="alt", kontrast_yedek=True
+        )[0]:
+            mavi = self._mavi_alt_buton_bul(kare)
+            if mavi:
+                self.girdi.dokun(mavi[0], mavi[1], "[RADAR] Hızlı Yürütme")
+                return True
+        return False
+
+    def _hizli_yurutme_uygula(self, sure_sn: float = 1.2) -> bool:
+        if not self._hizli_yurutme_tikla(sure_sn=sure_sn):
+            return False
+
+        self.bekle(10.0, 10.5)
+        kare_e = self.adb.ekran_goruntusu_al(zorla=True)
+        if kare_e is not None and self.ocr.metin_bul(
+            kare_e, ["Enerjiyi geri kazan", "Dayanıklılık", "Enerji Yetersiz"], bolge="ust", kontrast_yedek=True
+        )[0]:
+            if self.envanter is not None and self.envanter.enerji_popup_coz(kare_e):
+                self.bekle(10.0, 10.5)
+                if not self._hizli_yurutme_tikla(sure_sn=1.2):
+                    if self.akilli_tikla(sablonlar=["radar.png"], metin="Radar", esik=0.76, sure_sn=1.8, coklu_olcek=True):
+                        self.bekle(10.0, 10.5)
+                        self._hizli_yurutme_tikla(sure_sn=1.5)
+                self.bekle(10.0, 10.5)
+            else:
+                self.akilli_tikla(sablonlar=["carpi.png", "x.png"], esik=0.72, sure_sn=1.0, coklu_olcek=True)
+                self.bekle(10.0, 10.5)
+                return False
+
+        self.akilli_tikla(
+            metin=["Yürüyüş", "Onayla", "Başlat", "Gönder"],
+            sablonlar=["Yuruyus_btn.png", "ok.png", "confirm_btn.png"],
+            bolge="alt",
+            esik=0.72,
+            sure_sn=0.0,
+            coklu_olcek=True,
+            ocr_oncelik=True,
+            kontrast_yedek=False,
+        )
+        return True
+
+    @staticmethod
+    def _renkli_radar_pinleri_bul(kare) -> list:
+        import cv2
+        import numpy as np
+        if kare is None:
+            return []
+        h, w = kare.shape[:2]
+        x1, y1, x2, y2 = int(w * 0.08), int(h * 0.22), int(w * 0.92), int(h * 0.72)
+        alan = kare[y1:y2, x1:x2]
+        if alan.size == 0:
+            return []
+        hsv = cv2.cvtColor(alan, cv2.COLOR_BGR2HSV)
+
+        canli = cv2.inRange(hsv, np.array([0, 125, 85]), np.array([180, 255, 255]))
+        col_maske = cv2.inRange(hsv, np.array([18, 0, 0]), np.array([38, 255, 255]))
+        renkli_pin = cv2.bitwise_and(canli, cv2.bitwise_not(col_maske))
+        gri_pin = cv2.inRange(hsv, np.array([0, 0, 110]), np.array([180, 45, 200]))
+
+        birlesik = cv2.bitwise_or(renkli_pin, gri_pin)
+        birlesik = cv2.morphologyEx(birlesik, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        konturlar, _ = cv2.findContours(birlesik, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        adaylar = []
+        for k in konturlar:
+            alan_px = cv2.contourArea(k)
+            if not (int(w * h * 0.0003) <= alan_px <= int(w * h * 0.025)):
+                continue
+            bx, by, bw, bh = cv2.boundingRect(k)
+            if not (0.03 * w <= bw <= 0.20 * w and 0.03 * h <= bh <= 0.16 * h):
+                continue
+            cx, cy = int(x1 + bx + bw // 2), int(y1 + by + bh // 2)
+
+            if abs(cx - int(w * 0.50)) < int(w * 0.12) and abs(cy - int(h * 0.50)) < int(h * 0.10):
+                continue
+            adaylar.append((cx, cy, alan_px))
+
+        adaylar.sort(key=lambda t: t[2], reverse=True)
+        secilenler = []
+        for cx, cy, _ in adaylar:
+            if not any(abs(cx - sx) < int(w * 0.07) and abs(cy - sy) < int(h * 0.07) for sx, sy in secilenler):
+                secilenler.append((cx, cy))
+        return secilenler
+
+    @staticmethod
+    def _dunya_turuncu_aksiyon_bul(kare):
+        import cv2
+        import numpy as np
+        if kare is None:
+            return None
+        h, w = kare.shape[:2]
+        x1, y1, x2, y2 = int(w * 0.38), int(h * 0.58), int(w * 0.68), int(h * 0.80)
+        roi = kare[y1:y2, x1:x2]
+        if roi.size == 0:
+            return None
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        turuncu = cv2.inRange(hsv, np.array([4, 140, 150]), np.array([24, 255, 255]))
+        turuncu = cv2.morphologyEx(turuncu, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        konturlar, _ = cv2.findContours(turuncu, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        en_iyi = None
+        en_buyuk = 0
+        for k in konturlar:
+            alan = cv2.contourArea(k)
+            if int(w * h * 0.0012) <= alan <= int(w * h * 0.025) and alan > en_buyuk:
+                bx, by, bw, bh = cv2.boundingRect(k)
+                if 0.65 <= (bw / max(1, bh)) <= 1.45:
+                    en_buyuk = alan
+                    en_iyi = (int(x1 + bx + bw // 2), int(y1 + by + bh // 2))
+        return en_iyi
+
+    @staticmethod
+    def _yuruyus_mavi_buton_bul(kare):
+        import cv2
+        import numpy as np
+        if kare is None:
+            return None
+        h, w = kare.shape[:2]
+        # 3. resimdeki Yürüyüş butonu ekranın y: %70 - %84 aralığında ortada yer alır
+        x1, y1, x2, y2 = int(w * 0.30), int(h * 0.70), int(w * 0.70), int(h * 0.85)
+        roi = kare[y1:y2, x1:x2]
+        if roi.size == 0:
+            return None
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        mavi = cv2.inRange(hsv, np.array([90, 130, 140]), np.array([116, 255, 255]))
+        if cv2.countNonZero(mavi) / max(1, roi.shape[0] * roi.shape[1]) < 0.18:
+            return None
+        ys, xs = np.where(mavi > 0)
+        return int(x1 + xs.mean()), int(y1 + ys.mean())
+
+    def _oyundan_cik_kapat(self) -> bool:
+        kare = self.adb.ekran_goruntusu_al(zorla=True)
+        if kare is not None and self.ocr.metin_bul(kare, ["Oyundan Çık", "Oyundan Cık", "İptal Et"], bolge="orta", kontrast_yedek=False)[0]:
+            # Soldaki sarı "İptal Et" butonuna bas (asla sağdaki "Onayla"ya basma)
+            if not self.akilli_tikla(metin=["İptal Et", "Iptal Et"], bolge="orta", sure_sn=0.8, ocr_oncelik=True):
+                self.girdi.oran_dokun(0.33, 0.56, "[RADAR] Oyundan Çık -> İptal Et")
+            self.bekle(1.5, 2.0)
+            return True
+        return False
+
+    def _haritadan_pin_gonder(self, maks_gorev: int = 6) -> int:
+        gonderilen, denenen = 0, []
+        for _ in range(maks_gorev):
+            if not self.aktif_mi():
+                break
+            self._oyundan_cik_kapat()
+            kare = self.adb.ekran_goruntusu_al(zorla=True)
+            if kare is None or self.algilayici.tespit_et(kare).name in ("ANA_US", "DUNYA_HARITASI"):
+                self.log("[RADAR] Radar haritası ekranından çıkıldı, pin taraması durduruluyor.")
+                break
+
+            # Harita ekranındayken Tümünü Al veya Hızlı Yürütme yeniden aktif olduysa önce onları kullan
+            if self._tumunu_al_tikla(sure_sn=0.6):
+                self.bekle(3.0, 3.5)
+                kare = self.adb.ekran_goruntusu_al(zorla=True)
+            if self._hizli_yurutme_uygula(sure_sn=0.8):
+                self.log("[RADAR] Harita taraması sırasında yeni Hızlı Yürütme hakkı kullanıldı.")
+                self.bekle(4.0, 4.5)
+                self._tumunu_al_tikla(sure_sn=1.0)
+                continue
+
+            tum_pinler = self._renkli_radar_pinleri_bul(kare)
+            pinler = [p for p in tum_pinler if not any(abs(p[0] - dx) < 35 and abs(p[1] - dy) < 35 for dx, dy in denenen)]
+            self.log(f"[RADAR] Haritada {len(pinler)} aktif görev pini tespit edildi.")
+            if not pinler:
+                break
+            px, py = pinler[0]
+            denenen.append((px, py))
+            self.girdi.dokun(px, py, f"[RADAR] Görev pinine tıklanıyor -> ({px}, {py})")
+            self.bekle(3.0, 3.5)
+
+            # Ödül ipucu penceresi açıldıysa kapat ve sıradaki pine geç
+            kare_kontrol = self.adb.ekran_goruntusu_al(zorla=True)
+            if kare_kontrol is not None and self.ocr.metin_bul(kare_kontrol, ["Kıyamet Lejyonu", "kazanmak için radar", "Zombi Kuşatması"], bolge=None, kontrast_yedek=False)[0]:
+                self.girdi.oran_dokun(0.50, 0.25, "[RADAR] Ödül ipucu penceresi kapatılıyor")
+                self.bekle(2.0, 2.5)
+                continue
+
+            # 1. Adım: Alt karttaki mavi "Git" butonuna tıkla
+            git_tiklandi = self.akilli_tikla(
+                metin=["Git", "Go", "İncele", "Topla", "Saldır"],
+                bolge="alt",
+                sure_sn=1.5,
+                ocr_oncelik=True,
+                kontrast_yedek=True,
+            )
+            if not git_tiklandi:
+                if self._hizli_yurutme_uygula(sure_sn=0.6):
+                    self.bekle(3.5, 4.0)
+                    continue
+                kare_kart = self.adb.ekran_goruntusu_al(zorla=True)
+                if kare_kart is not None and not self.ocr.metin_bul(kare_kart, ["Hızlı Yürütme", "Hizl Yürütme", "Enerji gerektirir"], bolge="alt", kontrast_yedek=True)[0]:
+                    mavi = self._mavi_alt_buton_bul(kare_kart)
+                    if mavi:
+                        self.girdi.dokun(mavi[0], mavi[1], "[RADAR] Görev kartı -> Git (mavi buton)")
+                        git_tiklandi = True
+
+            if not git_tiklandi:
+                self.log("[RADAR] Pin kartında Git butonu bulunamadı, sıradaki pine geçiliyor.")
+                continue
+
+            self.bekle(5.0, 5.5)
+            kare_hedef = self.adb.ekran_goruntusu_al(zorla=True)
+
+            # Sadece gerçekten altta Monica diyalog kutusu varsa kapat
+            if kare_hedef is not None:
+                h_k, w_k = kare_hedef.shape[:2]
+                alt_serit = kare_hedef[int(h_k * 0.80):, :]
+                if self.ocr.metin_bul(alt_serit, ["Monica", "zombiye bir bak"], bolge=None, kontrast_yedek=False)[0]:
+                    self.girdi.oran_dokun(0.50, 0.90, "[RADAR] Monica diyaloğu geçiliyor")
+                    self.bekle(3.0, 3.5)
+                    kare_hedef = self.adb.ekran_goruntusu_al(zorla=True)
+
+            # 2. Adım: Haritadaki hedef üzerinde açılan turuncu aksiyon ikonuna tıkla
+            aksiyon_tiklandi = False
+            turuncu_btn = self._dunya_turuncu_aksiyon_bul(kare_hedef)
+            if turuncu_btn:
+                self.girdi.dokun(turuncu_btn[0], turuncu_btn[1], "[RADAR] Dünya hedefi -> Turuncu aksiyon ikonu")
+                aksiyon_tiklandi = True
+            elif self.akilli_tikla(metin=["Saldır", "Topla", "Keşfet", "Kurtar"], sablonlar=["saldir.png", "topla.png"], bolge=None, esik=0.70, sure_sn=2.0, coklu_olcek=True, ocr_oncelik=True, kontrast_yedek=True):
+                aksiyon_tiklandi = True
+
+            # 3. Adım: Açılan birlik penceresindeki mavi "Yürüyüş" butonuna tıkla
+            if aksiyon_tiklandi:
+                self.bekle(4.0, 4.5)
+                if not self.akilli_tikla(metin=["Yürüyüş", "Gönder", "Onayla"], sablonlar=["Yuruyus_btn.png", "yuruyus.png"], bolge=None, esik=0.70, sure_sn=2.0, coklu_olcek=True, ocr_oncelik=True, kontrast_yedek=True):
+                    kare_yuruyus = self.adb.ekran_goruntusu_al(zorla=True)
+                    mavi_y = self._yuruyus_mavi_buton_bul(kare_yuruyus)
+                    if mavi_y:
+                        self.girdi.dokun(mavi_y[0], mavi_y[1], "[RADAR] Yürüyüş (mavi buton)")
+                gonderilen += 1
+                self.log(f"[RADAR] Haritadan {gonderilen}. radar görevine birlik gönderildi.")
+                self.bekle(4.0, 4.5)
+
+            self.sifirla.dunya_ekranina_don(3)
+            self._oyundan_cik_kapat()
+            if not self.akilli_tikla(sablonlar=["radar.png"], metin="Radar", bolge="sol", esik=0.58, sure_sn=2.5, coklu_olcek=True):
+                self.girdi.oran_dokun(0.068, 0.711, "[RADAR] Radar ikonu tekrar açılıyor")
+            self.bekle(5.0, 5.5)
+        return gonderilen
+
+    def calistir(self):
+        self.log("=== Radar Görevleri Kontrolü ===")
+        self.sifirla.dunya_ekranina_don(6)
+
+        if self.envanter is not None:
+            self.envanter.dusuk_enerji_kontrol()
+
+        if not self.akilli_tikla(sablonlar=["radar.png"], metin="Radar", bolge="sol", esik=0.58, sure_sn=2.5, coklu_olcek=True, kontrast_yedek=True, genis_olcek=True):
+            self.girdi.oran_dokun(0.068, 0.711, "[RADAR] Radar ikonu (koordinat yedeği)")
+            self.bekle(10.0, 10.5)
+            if not self.ekran_bekle(
+                metin=["Tümünü Al", "Hızlı Yürütme", "Hizl Yürütme", "Enerji gerektirir", "tamamlayabilirsiniz", "Radar"],
+                sure_sn=2.5,
+                kontrast_yedek=True,
+            ):
+                self.log("Radar ikonu bulunamadı.")
+                return False
+
+        self.bekle(10.0, 10.5)
+        kare_r = self.adb.ekran_goruntusu_al(zorla=True)
+        if kare_r is None or not self.ocr.metin_bul(kare_r, ["Radar Görevleri", "geri yüklenecek", "Hızlı Yürütme", "Tümünü Al", "0/40", "/40"], bolge=None, kontrast_yedek=True)[0]:
+            self.girdi.oran_dokun(0.068, 0.711, "[RADAR] Radar ekranı tekrar açılıyor")
+            self.bekle(10.0, 10.5)
+
+        # 1) Tumunu Al ve Hizli Yurutme bitene kadar dongude calis
+        for tur in range(8):
+            if not self.aktif_mi():
+                break
+            if self._tumunu_al_tikla(sure_sn=0.8):
+                self.bekle(10.0, 10.5)
+            if self._hizli_yurutme_uygula(sure_sn=1.2):
+                self.log(f"[RADAR] {tur + 1}. Hızlı Yürütme tamamlandı.")
+                self.bekle(10.0, 10.5)
+                self._tumunu_al_tikla(sure_sn=1.2)
+            else:
+                break
+
+        # 2) Hizli Yurutme bittiyse haritada kalan renkli pinlere birlik gonder
+        self._haritadan_pin_gonder(maks_gorev=6)
+
+        self.sifirla.ana_ekrana_don(3)
+        return True

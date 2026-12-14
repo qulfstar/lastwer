@@ -1,0 +1,64 @@
+cihaz:
+  adb_hedefi: android-oyun:5555
+  referans_genislik: 720
+  referans_yukseklik: 1280
+  kare_onbellek_sn: 0.35
+  calisirken_ekran_yavaslat: true
+goru:
+  varsayilan_esik: 0.78
+  coklu_olcekler:
+  - 0.92
+  - 1.0
+  - 1.08
+  ocr_tercihi: otomatik
+insansi_girdi:
+  piksel_sapmasi: 0
+  min_bekleme_sn: 0.5
+  max_bekleme_sn: 1
+dongu:
+  varsayilan_mod: Seçili Görevler
+  birlik_sayisi: 3
+  ralli_turu: 3
+  dongu_arasi_bekleme_sn: 120
+  bosta_anlik_izleme: false
+  ittifak_savasi_turu: 4
+  enerji_esigi: 10
+  oturum_paket_siniri: 0
+  elmas_esigi: 100
+zamanlayici:
+  aranan_patron_aktif: false
+  aranan_patron_saatleri:
+  - 06:00
+  - '14:00'
+  - '22:00'
+kurallar:
+  kamyon_hedef_kalite:
+  - UR
+  - SSR
+  radar_vs_gunu_sakla: false
+  acil_kalkan_korumasi: false
+  acil_kalkan_otomatik_ac: false
+  hata_ekrani_kaydet: true
+aktif_gorevler:
+- kamyon
+- ittifak
+- ittifak_kazi
+- ittifak_yardim
+- ittifak_hediye
+- ittifak_teknoloji
+- kaynak
+- vip
+- asker
+- hastane
+- arastirma
+- radar
+- gizli
+- silah_yarisi
+bildirim:
+  aktif: false
+  telegram_token: ''
+  telegram_chat_id: ''
+  webhook_url: ''
+  saldiri_uyarisi: true
+  hata_durumu: true
+  patron_ve_kazi: true

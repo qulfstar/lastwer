@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Last War Bot</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121824;
+      --surface-2: #161e2d;
+      --input: #0c111b;
+      --border: #232d3f;
+      --border-soft: rgba(148, 163, 184, 0.12);
+      --text: #eef2f7;
+      --muted: #8b98ab;
+      --primary: #2589f5;
+      --primary-hover: #3b96f7;
+      --green: #16a34a;
+      --green-bg: rgba(22, 163, 74, 0.16);
+      --amber: #eab308;
+      --amber-btn: #ca8a04;
+      --red: #dc2626;
+      --red-bg: rgba(220, 38, 38, 0.14);
+      --mono: "JetBrains Mono", "IBM Plex Mono", Consolas, ui-monospace, monospace;
+      --sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 1340px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Üst Başlık */
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #06101f;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: -0.03em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-top: 1px;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .adb-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .adb-input {
+      width: 162px;
+      height: 32px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 0 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+
+    .adb-input:focus { border-color: var(--primary); }
+
+    .status-chip {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--input);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .status-chip.live {
+      border-color: rgba(22, 163, 74, 0.55);
+      background: var(--green-bg);
+      color: #86efac;
+    }
+    .status-chip.live .dot { background: #22c55e; }
+
+    .status-chip.paused {
+      border-color: rgba(234, 179, 8, 0.55);
+      background: rgba(234, 179, 8, 0.14);
+      color: #fde047;
+    }
+    .status-chip.paused .dot { background: #eab308; }
+
+    .status-chip.off {
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
+    .status-chip.err {
+      border-color: rgba(220, 38, 38, 0.45);
+      background: var(--red-bg);
+      color: #fca5a5;
+    }
+    .status-chip.err .dot { background: #ef4444; }
+
+    /* 6-Kart İstatistik Şeridi */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 14px;
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .kpi-val {
+      margin-top: 4px;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Tek Satır Durum Özeti */
+    .summary-strip {
+      padding: 2px 4px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .summary-strip strong {
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    /* Ana 2 Kolonlu Düzen */
+    .workspace {
+      display: grid;
+      grid-template-columns: 400px minmax(0, 1fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .left-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .preset-btn {
+      width: 100%;
+      height: 36px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--primary);
+      background: #1b2537;
+    }
+
+    .task-list {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      height: 380px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .task-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      transition: background 0.12s;
+    }
+
+    .task-row:hover {
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .task-row.active-now {
+      background: rgba(37, 137, 245, 0.14);
+    }
+
+    .task-check {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .task-check input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+      margin: 0;
+    }
+
+    .task-name {
+      font-size: 13px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .task-row.snoozed .task-name {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+
+    .task-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .snooze-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: #fbbf24;
+      background: rgba(234, 179, 8, 0.12);
+      border: 1px solid rgba(234, 179, 8, 0.35);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    .run-one-btn {
+      opacity: 0;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 4px;
+      width: 24px;
+      height: 22px;
+      font-size: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.12s, color 0.12s, border-color 0.12s;
+    }
+
+    .task-row:hover .run-one-btn,
+    .run-one-btn:focus-visible {
+      opacity: 1;
+    }
+
+    .run-one-btn:hover {
+      color: #fff;
+      border-color: var(--primary);
+      background: var(--primary);
+    }
+
+    /* Kontrol Butonları */
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: auto;
+    }
+
+    .btn-row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .btn {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s, filter 0.15s;
+    }
+
+    .btn:hover {
+      background: #1d2738;
+      border-color: #36455f;
+    }
+
+    .btn-sm {
+      height: 32px;
+      padding: 0 12px;
+      font-size: 12px;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-danger {
+      background: rgba(220, 38, 38, 0.16);
+      border-color: rgba(220, 38, 38, 0.5);
+      color: #fca5a5;
+    }
+    .btn-danger:hover {
+      background: rgba(220, 38, 38, 0.28);
+    }
+
+    .btn-emergency {
+      width: 100%;
+      height: 38px;
+      background: #d99b18;
+      border-color: #eab308;
+      color: #0b0f17;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .btn-emergency:hover {
+      background: #eab308;
+      border-color: #facc15;
+    }
+
+    /* Sağ Panel Sekmeleri */
+    .tab-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border-soft);
+      background: var(--surface);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 12px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+
+    .tab-btn.active {
+      color: var(--text);
+      border-bottom-color: var(--primary);
+    }
+
+    .tab-pane {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 560px;
+    }
+
+    .tab-pane.active { display: flex; }
+
+    /* Günlük Sekmesi */
+    .log-toolbar {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .search-input {
+      flex: 1;
+      max-width: 320px;
+      height: 32px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 0 10px;
+      font-size: 12px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); }
+
+    .log-view {
+      flex: 1;
+      background: var(--input);
+      margin: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      height: 500px;
+      max-height: 540px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      color: #93c5fd;
+    }
+
+    .log-line {
+      padding: 2px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      word-break: break-word;
+    }
+    .log-line.ok { color: #6ee7b7; }
+    .log-line.warn { color: #fcd34d; }
+    .log-line.err { color: #fca5a5; }
+
+    /* Ayarlar / Bildirim / Hedefler Formları */
+    .form-scroll {
+      flex: 1;
+      padding: 16px 20px;
+      overflow-y: auto;
+      max-height: 580px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .sec-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .setting-row {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) minmax(200px, 320px);
+      align-items: center;
+      gap: 16px;
+      padding: 6px 0;
+    }
+
+    .setting-lbl {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .setting-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .ctrl-input,
+    .ctrl-select {
+      width: 100%;
+      height: 34px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 0 10px;
+      font-family: var(--sans);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .ctrl-input.mono {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ctrl-input:focus,
+    .ctrl-select:focus {
+      border-color: var(--primary);
+    }
+
+    .chk-wrap {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .chk-wrap input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .form-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      background: var(--surface);
+    }
+
+    .snooze-list {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .snooze-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      padding: 4px 6px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #141c2b;
+      border: 1px solid var(--primary);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      display: none;
+      z-index: 90;
+    }
+    .toast.err {
+      border-color: var(--red);
+      color: #fca5a5;
+    }
+
+    @media (max-width: 1020px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .workspace { grid-template-columns: 1fr; }
+      .task-list { height: 280px; }
+      .log-view { height: 320px; }
+      .setting-row { grid-template-columns: 1fr; gap: 6px; }
+      .chk-wrap { justify-content: flex-start; }
+    }
+
+    @media (max-width: 560px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Üst Başlık -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">LW</div>
+        <div>
+          <div class="brand-title">LAST WAR BOT</div>
+          <div id="lblAdbMeta" class="brand-sub">ADB kontrol ediliyor</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <a href="koordinat" class="btn btn-sm" style="text-decoration:none">Koordinat Kaydedici</a>
+        <div class="adb-group">
+          <input id="inpAdb" class="adb-input" type="text" value="android-oyun:5555" aria-label="ADB Hedefi" />
+          <button class="btn btn-sm btn-primary" type="button" onclick="adbBaglan()">Bağlan</button>
+        </div>
+        <div id="chipAdb" class="status-chip off">
+          <span class="dot"></span>
+          <span id="txtAdb">BEKLENİYOR</span>
+        </div>
+        <div id="chipDurum" class="status-chip off">
+          <span class="dot"></span>
+          <span id="txtDurum">DURUYOR</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 6'lı KPI Şeridi -->
+    <section class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Oturum</div><div id="stOturum" class="kpi-val">00:00:00</div></div>
+      <div class="kpi-card"><div class="kpi-label">Saldırı</div><div id="stSaldiri" class="kpi-val">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Saldırı / Saat</div><div id="stSaatlik" class="kpi-val">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Enerji Paketi</div><div id="stPaket" class="kpi-val">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Son Saldırı</div><div id="stSon" class="kpi-val">—</div></div>
+      <div class="kpi-card"><div class="kpi-label">Enerji</div><div id="stEnerji" class="kpi-val">100</div></div>
+    </section>
+
+    <!-- Tek Satır Özet -->
+    <div id="summaryStrip" class="summary-strip">
+      Ekran: <strong>—</strong> · Takımlar: <strong>1</strong> · Yürüyüş: <strong>Beklemede</strong> · Kamyon: <strong>UR, SSR</strong> · Son iş: <strong>—</strong>
+    </div>
+
+    <!-- 2 Kolonlu Çalışma Alanı -->
+    <main class="workspace">
+      <!-- Sol Kolon: ÇALIŞAN GÖREVLER -->
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Çalışan Görevler</span>
+          <span id="lblSeciliSayi" style="font-size:11px;font-family:var(--mono);color:var(--muted)">0 seçili</span>
+        </div>
+        <div class="left-body">
+          <button type="button" class="preset-btn" onclick="onerilenUygula()">
+            ★ Önerilen: tam otomatik gelişim
+          </button>
+
+          <div id="taskList" class="task-list"></div>
+
+          <div class="controls">
+            <div class="btn-row-3">
+              <button id="btnBaslat" type="button" class="btn btn-primary" onclick="donguBaslat()">▶ Başlat</button>
+              <button id="btnDuraklat" type="button" class="btn" onclick="duraklat()">⏸ Duraklat</button>
+              <button type="button" class="btn btn-danger" onclick="durdur()">■ Durdur</button>
+            </div>
+            <div class="btn-row-3">
+              <button type="button" class="btn" onclick="ayarlariKaydet()">Kaydet</button>
+              <button type="button" class="btn" onclick="bakim('ana_ekran')">Ana Üsse Dön</button>
+              <button type="button" class="btn" onclick="bakim('hafiza_sifirla')">Hafıza Sıfırla</button>
+            </div>
+            <button type="button" class="btn" style="width:100%" onclick="suAnkiIsiAtla()">
+              ⏭ Şu anki işi atla (30 dk)
+            </button>
+            <button type="button" class="btn btn-emergency" onclick="acilDur()">
+              ACİL DUR (Pause / F12)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sağ Kolon: Günlük | Ayarlar | Bildirim | Hedefler -->
+      <section class="panel">
+        <div class="tab-bar">
+          <button type="button" class="tab-btn active" data-tab="gunluk" onclick="sekmeAc('gunluk')">Günlük</button>
+          <button type="button" class="tab-btn" data-tab="ayarlar" onclick="sekmeAc('ayarlar')">Ayarlar</button>
+          <button type="button" class="tab-btn" data-tab="bildirim" onclick="sekmeAc('bildirim')">Bildirim</button>
+          <button type="button" class="tab-btn" data-tab="hedefler" onclick="sekmeAc('hedefler')">Hedefler</button>
+        </div>
+
+        <!-- Sekme 1: Günlük -->
+        <div id="tab-gunluk" class="tab-pane active">
+          <div class="log-toolbar">
+            <input id="inpLogAra" class="search-input" type="text" placeholder="Günlük içinde filtrele..." oninput="gunlukleriCiz()" />
+            <div style="display:flex;align-items:center;gap:8px">
+              <span id="lblLogSayi" style="font-size:11px;font-family:var(--mono);color:var(--muted)">0 satır</span>
+              <button type="button" class="btn btn-sm" onclick="gunlukTemizle()">Temizle</button>
+            </div>
+          </div>
+          <div id="logBox" class="log-view"></div>
+        </div>
+
+        <!-- Sekme 2: Ayarlar -->
+        <div id="tab-ayarlar" class="tab-pane">
+          <div class="form-scroll">
+            <div class="sec-title">Oyun &amp; Döngü Ayarları</div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Döngü çalışma modu</div>
+                <div class="setting-hint">Seçili Görevler sol listedeki işaretli tüm görevleri sırayla yürütür</div>
+              </div>
+              <select id="cmbMod" class="ctrl-select">
+                <option value="Seçili Görevler">Seçili Görevler (Sol Liste)</option>
+                <option value="Kıyamet Eliti">Sadece Kıyamet Eliti</option>
+                <option value="İttifak Yardım & Kazı">Sadece İttifak Yardım &amp; Kazı</option>
+                <option value="Zombi İstilası">Sadece Zombi İstilası</option>
+                <option value="Özel Makro (makro.json)">Özel Makro (makro.json)</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Birlik sayısı</div>
+                <div class="setting-hint">Aynı anda kullanılacak takım sayısı (1 - 3)</div>
+              </div>
+              <input id="spnBirlik" class="ctrl-input mono" type="number" min="1" max="3" value="1" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Enerji eşiği (Envanter &rarr; Özel)</div>
+                <div class="setting-hint">Enerji bu değere inince Envanterden 50/10 Enerji açılır (0 = kapalı)</div>
+              </div>
+              <input id="spnEnerjiEsigi" class="ctrl-input mono" type="number" min="0" max="120" value="20" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Elmas eşiği (Envanter &rarr; Kaynaklar)</div>
+                <div class="setting-hint">Elmas bu değerin altına inerse Envanterden 10/10.0K Elmas açılır (0 = kapalı)</div>
+              </div>
+              <input id="spnElmasEsigi" class="ctrl-input mono" type="number" min="0" max="5000" value="100" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Oturum paket sınırı</div>
+                <div class="setting-hint">Bir oturumda en çok kaç enerji paketi açılır (0 = sınırsız)</div>
+              </div>
+              <input id="spnPaketSiniri" class="ctrl-input mono" type="number" min="0" max="500" value="0" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Döngü bekleme süresi (sn)</div>
+                <div class="setting-hint">Tüm görevler tamamlandıktan sonraki bekleme</div>
+              </div>
+              <input id="spnBekleDongu" class="ctrl-input mono" type="number" min="10" max="600" value="60" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Boşta anlık kazı / yardım izle</div>
+                <div class="setting-hint">Bekleme sırasında her 4 sn’de sohbet kazısı ve hızlı yardımı yakalar</div>
+              </div>
+              <div class="chk-wrap"><input id="chkAnlik" type="checkbox" checked /></div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Radar kırmızı noktayı VS gününe sakla</div>
+                <div class="setting-hint">Radar görevlerini VS günü gelene kadar bekletir</div>
+              </div>
+              <div class="chk-wrap"><input id="chkRadar" type="checkbox" checked /></div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Hata ekran görüntüsü kaydet</div>
+                <div class="setting-hint">Hata anlarında veri/hata_ekranlari klasörüne kayıt alır</div>
+              </div>
+              <div class="chk-wrap"><input id="chkHata" type="checkbox" checked /></div>
+            </div>
+
+            <div class="sec-title">Bağlantı &amp; Görü</div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">OCR motoru tercihi</div>
+                <div class="setting-hint">Metin okuma için RapidOCR veya EasyOCR seçimi</div>
+              </div>
+              <select id="cmbOcr" class="ctrl-select">
+                <option value="otomatik">otomatik</option>
+                <option value="rapidocr">rapidocr</option>
+                <option value="easyocr">easyocr</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Şablon eşleşme eşiği</div>
+                <div class="setting-hint">0.55 - 0.95 arası güven eşiği (önerilen 0.78)</div>
+              </div>
+              <input id="spnEsik" class="ctrl-input mono" type="number" step="0.02" min="0.55" max="0.95" value="0.78" />
+            </div>
+          </div>
+          <div class="form-footer">
+            <button type="button" class="btn btn-primary" onclick="ayarlariKaydet()">Ayarları Kaydet</button>
+          </div>
+        </div>
+
+        <!-- Sekme 3: Bildirim -->
+        <div id="tab-bildirim" class="tab-pane">
+          <div class="form-scroll">
+            <div class="sec-title">Bildirim Kanalları</div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Bildirimleri etkinleştir</div>
+                <div class="setting-hint">Saldırı alarmı, hata veya zamanlayıcı olaylarında mesaj gönderir</div>
+              </div>
+              <div class="chk-wrap"><input id="chkBildAktif" type="checkbox" /></div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Telegram Bot Token</div>
+                <div class="setting-hint">İsteğe bağlı; @BotFather üzerinden alınan token</div>
+              </div>
+              <input id="inpTgToken" class="ctrl-input mono" type="password" placeholder="123456:ABC..." />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Telegram Chat ID</div>
+                <div class="setting-hint">Mesajların iletileceği kullanıcı veya grup ID</div>
+              </div>
+              <input id="inpTgChat" class="ctrl-input mono" type="text" placeholder="Örn. 987654321" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Özel Webhook URL</div>
+                <div class="setting-hint">Discord, Slack veya ntfy.sh JSON webhook adresi</div>
+              </div>
+              <input id="inpWebhook" class="ctrl-input mono" type="text" placeholder="https://..." />
+            </div>
+
+            <div class="sec-title">Bildirim Olayları</div>
+
+            <div class="setting-row">
+              <div class="setting-lbl">Saldırı / kalkan alarmı algılandığında bildir</div>
+              <div class="chk-wrap"><input id="chkBildSaldiri" type="checkbox" checked /></div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-lbl">Görev hatası veya beklenmeyen durmada bildir</div>
+              <div class="chk-wrap"><input id="chkBildHata" type="checkbox" checked /></div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-lbl">Aranan Patron zamanı tetiklendiğinde bildir</div>
+              <div class="chk-wrap"><input id="chkBildPatron" type="checkbox" checked /></div>
+            </div>
+          </div>
+          <div class="form-footer">
+            <button type="button" class="btn" onclick="bildirimTest()">Test Bildirimi Gönder</button>
+            <button type="button" class="btn btn-primary" onclick="ayarlariKaydet()">Bildirim Ayarlarını Kaydet</button>
+          </div>
+        </div>
+
+        <!-- Sekme 4: Hedefler -->
+        <div id="tab-hedefler" class="tab-pane">
+          <div class="form-scroll">
+            <div class="sec-title">Görev Hedefleri &amp; Kurallar</div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Kıyamet Eliti ralli turu</div>
+                <div class="setting-hint">Her döngüde başlatılacak ralli sayısı</div>
+              </div>
+              <input id="spnTur" class="ctrl-input mono" type="number" min="1" max="20" value="2" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">İttifak Savaşı tur sayısı</div>
+                <div class="setting-hint">İttifak savaşı modülünün yapacağı saldırı turu</div>
+              </div>
+              <input id="spnSavasTur" class="ctrl-input mono" type="number" min="1" max="10" value="4" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Ticaret kamyonu hedef kalitesi</div>
+                <div class="setting-hint">Kamyon yenilemede kabul edilecek kalite seviyesi</div>
+              </div>
+              <select id="cmbKamyon" class="ctrl-select">
+                <option value="UR,SSR">UR + SSR</option>
+                <option value="UR">Sadece UR</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Aranan Patron zamanlayıcı</div>
+                <div class="setting-hint">Belirtilen saatlerde Aranan Patron görevini kuyruğa alır</div>
+              </div>
+              <div class="chk-wrap"><input id="chkPatron" type="checkbox" /></div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Aranan Patron saatleri</div>
+                <div class="setting-hint">Virgülle ayrılmış HH:MM formatında saat listesi</div>
+              </div>
+              <input id="inpPatronSaatleri" class="ctrl-input mono" type="text" value="06:00, 14:00, 22:00" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Acil kalkan koruması</div>
+                <div class="setting-hint">Üst şeritte kırmızı saldırı alarmını izler</div>
+              </div>
+              <div class="chk-wrap"><input id="chkKalkanKoruma" type="checkbox" checked /></div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-lbl">Saldırıda otomatik kalkan aç</div>
+                <div class="setting-hint">Kırmızı alarmda kalkan şablonu/butonu bulunursa aktive eder</div>
+              </div>
+              <div class="chk-wrap"><input id="chkKalkan" type="checkbox" /></div>
+            </div>
+
+            <div class="sec-title">30 Dakika Atlanan Görevler &amp; Teşhis</div>
+
+            <div id="snoozeList" class="snooze-list">
+              <div style="color:var(--muted);font-size:12px">Şu anda atlanmış görev yok.</div>
+            </div>
+          </div>
+          <div class="form-footer">
+            <button type="button" class="btn" onclick="bakim('ekran_algila')">Ekran Durumunu Algıla</button>
+            <button type="button" class="btn btn-primary" onclick="ayarlariKaydet()">Hedefleri Kaydet</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const VARSAYILAN_KATALOG = [
+      { kod: "ittifak", ad: "İttifak (Hediye + Yardım + Teknoloji)" },
+      { kod: "ittifak_kazi", ad: "İttifak Kazısı (Sohbet + Harita)" },
+      { kod: "ittifak_yardim", ad: "İttifak Yardımı (Tekil)" },
+      { kod: "ittifak_hediye", ad: "İttifak Hediyeleri (Tekil)" },
+      { kod: "ittifak_teknoloji", ad: "İttifak Teknolojisi (Tekil)" },
+      { kod: "vip", ad: "VIP Sandık (Günlük)" },
+      { kod: "kaynak", ad: "Üs Kaynakları Toplama" },
+      { kod: "asker", ad: "Asker Eğitimi (Kışla)" },
+      { kod: "hastane", ad: "Hastane (Yaralı İyileştirme)" },
+      { kod: "arastirma", ad: "Araştırma Merkezi (Teknoloji)" },
+      { kod: "radar", ad: "Radar Görevleri (VS Korumalı)" },
+      { kod: "gizli", ad: "Gizli Görevler" },
+      { kod: "kamyon", ad: "Ticaret Kamyonları (UR / SSR)" },
+      { kod: "kiyamet", ad: "Kıyamet Eliti Rallisi" },
+      { kod: "ralli", ad: "İttifak Rallisine Katıl" },
+      { kod: "patron", ad: "Aranan Patron" },
+      { kod: "ittifak_savasi", ad: "İttifak Savaşı" },
+      { kod: "zombi_istilasi", ad: "Zombi İstilası" },
+      { kod: "silah_yarisi", ad: "Silah Yarışı / VS Kontrolü" },
+      { kod: "ozel_makro", ad: "Özel Makro (makro.json)" }
+    ];
+
+    const VARSAYILAN_ONERILEN = [
+      "ittifak", "ittifak_kazi", "vip", "kaynak", "asker",
+      "hastane", "arastirma", "radar", "gizli", "kamyon",
+      "kiyamet", "silah_yarisi"
+    ];
+
+    let katalog = VARSAYILAN_KATALOG;
+    let onerilenler = VARSAYILAN_ONERILEN;
+    let seciliGorevler = new Set(VARSAYILAN_ONERILEN);
+    let atlananHarita = {};
+    let aktifAltGorev = "";
+    let sonGunlukler = [];
+    let ayarlarYuklendi = false;
+
+    function bildirim(msg, hata = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast" + (hata ? " err" : "");
+      el.style.display = "block";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = "none"; }, 3400);
+    }
+
+    async function api(url, body = null) {
+      const temizUrl = url.startsWith("/") ? url.slice(1) : url;
+      const opts = body !== null
+        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+        : { method: "GET" };
+      const res = await fetch(temizUrl, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok && data.mesaj) {
+        bildirim(data.mesaj, true);
+      }
+      return { ok: res.ok, data };
+    }
+
+    function sekmeAc(ad) {
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === ad);
+      });
+      document.querySelectorAll(".tab-pane").forEach((p) => {
+        p.classList.toggle("active", p.id === `tab-${ad}`);
+      });
+    }
+
+    function gorevListesiCiz() {
+      const box = document.getElementById("taskList");
+      box.innerHTML = "";
+      for (const item of katalog) {
+        const isChecked = seciliGorevler.has(item.kod);
+        const kalanSn = atlananHarita[item.kod] || 0;
+        const isActive = aktifAltGorev === item.kod;
+
+        const row = document.createElement("div");
+        row.className = "task-row" + (kalanSn > 0 ? " snoozed" : "") + (isActive ? " active-now" : "");
+
+        const lbl = document.createElement("label");
+        lbl.className = "task-check";
+
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = isChecked;
+        chk.onchange = async () => {
+          if (chk.checked) seciliGorevler.add(item.kod);
+          else seciliGorevler.delete(item.kod);
+          document.getElementById("lblSeciliSayi").textContent = `${seciliGorevler.size} seçili`;
+          await api("api/ayarlar", { aktif_gorevler: Array.from(seciliGorevler) });
+        };
+
+        const span = document.createElement("span");
+        span.className = "task-name";
+        span.textContent = item.ad;
+
+        lbl.appendChild(chk);
+        lbl.appendChild(span);
+
+        const meta = document.createElement("div");
+        meta.className = "task-meta";
+
+        if (kalanSn > 0) {
+          const tag = document.createElement("span");
+          tag.className = "snooze-tag";
+          tag.textContent = `${Math.max(1, Math.ceil(kalanSn / 60))} dk`;
+          meta.appendChild(tag);
+        }
+
+        const runBtn = document.createElement("button");
+        runBtn.type = "button";
+        runBtn.className = "run-one-btn";
+        runBtn.title = "Sadece bu görevi hemen çalıştır";
+        runBtn.textContent = "▶";
+        runBtn.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          gorevCalistir(item.kod);
+        };
+        meta.appendChild(runBtn);
+
+        row.appendChild(lbl);
+        row.appendChild(meta);
+        box.appendChild(row);
+      }
+      document.getElementById("lblSeciliSayi").textContent = `${seciliGorevler.size} seçili`;
+    }
+
+    function atlananListesiCiz(liste) {
+      const box = document.getElementById("snoozeList");
+      if (!liste || !liste.length) {
+        box.innerHTML = '<div style="color:var(--muted);font-size:12px">Şu anda 30 dk atlanmış görev yok.</div>';
+        return;
+      }
+      box.innerHTML = "";
+      for (const item of liste) {
+        const row = document.createElement("div");
+        row.className = "snooze-item";
+        const dk = Math.max(1, Math.ceil(item.kalan_sn / 60));
+        row.innerHTML = `<span>${item.ad} <span style="color:var(--muted);font-family:var(--mono)">(${dk} dk kaldı)</span></span>`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-sm";
+        btn.textContent = "Kaldır";
+        btn.onclick = async () => {
+          await api("api/atla_kaldir", { kod: item.kod });
+          bildirim(`Atlama kaldırıldı: ${item.ad}`);
+          durumGuncelle();
+        };
+        row.appendChild(btn);
+        box.appendChild(row);
+      }
+    }
+
+    function gunlukleriCiz() {
+      const box = document.getElementById("logBox");
+      const q = document.getElementById("inpLogAra").value.trim().toLowerCase();
+      const liste = q ? sonGunlukler.filter((s) => s.toLowerCase().includes(q)) : sonGunlukler;
+      document.getElementById("lblLogSayi").textContent = `${liste.length} satır`;
+
+      box.innerHTML = "";
+      if (!liste.length) {
+        const empty = document.createElement("div");
+        empty.style.color = "var(--muted)";
+        empty.textContent = q ? "Filtreye uyan günlük satırı yok." : "Henüz günlük kaydı yok.";
+        box.appendChild(empty);
+        return;
+      }
+      for (const satir of liste) {
+        const div = document.createElement("div");
+        const low = satir.toLowerCase();
+        let cls = "log-line";
+        if (low.includes("hata") || low.includes("acil uyarı") || low.includes("bağlanamadı")) cls += " err";
+        else if (low.includes("[atla]") || low.includes("duraklat") || low.includes("bulunamadı")) cls += " warn";
+        else if (low.includes("tamamlandı") || low.includes("başarılı") || low.includes("[i̇kon") || low.includes("[ikon") || low.includes("[ocr")) cls += " ok";
+        div.className = cls;
+        div.textContent = satir;
+        box.appendChild(div);
+      }
+    }
+
+    async function durumGuncelle() {
+      try {
+        const { ok, data } = await api("api/durum");
+        if (!ok) return;
+
+        if (Array.isArray(data.gorev_katalogu) && data.gorev_katalogu.length) {
+          katalog = data.gorev_katalogu;
+        }
+        if (Array.isArray(data.onerilen_gorevler) && data.onerilen_gorevler.length) {
+          onerilenler = data.onerilen_gorevler;
+        }
+
+        // Durum çipleri
+        const chipAdb = document.getElementById("chipAdb");
+        const txtAdb = document.getElementById("txtAdb");
+        const lblAdbMeta = document.getElementById("lblAdbMeta");
+        const ocr = data.ocr_motoru && data.ocr_motoru !== "yok" ? `OCR: ${data.ocr_motoru}` : "OCR yükleniyor";
+        lblAdbMeta.textContent = `${data.adb_hedefi || "android-oyun:5555"} · ${ocr}`;
+
+        if (data.adb_bagli) {
+          chipAdb.className = "status-chip live";
+          txtAdb.textContent = "ADB BAĞLI";
+        } else {
+          chipAdb.className = "status-chip err";
+          txtAdb.textContent = "ADB YOK";
+          if (data.adb_hata) chipAdb.title = data.adb_hata;
+        }
+
+        const chipDurum = document.getElementById("chipDurum");
+        const txtDurum = document.getElementById("txtDurum");
+        const btnDuraklat = document.getElementById("btnDuraklat");
+        if (data.calisiyor && data.duraklatildi) {
+          chipDurum.className = "status-chip paused";
+          txtDurum.textContent = "DURAKLATILDI";
+          btnDuraklat.textContent = "▶ Devam";
+        } else if (data.calisiyor) {
+          chipDurum.className = "status-chip live";
+          txtDurum.textContent = "ÇALIŞIYOR";
+          btnDuraklat.textContent = "⏸ Duraklat";
+        } else {
+          chipDurum.className = "status-chip off";
+          txtDurum.textContent = "DURUYOR";
+          btnDuraklat.textContent = "⏸ Duraklat";
+        }
+
+        // KPI Kartları
+        const ist = data.istatistikler || {};
+        document.getElementById("stOturum").textContent = ist.oturum_suresi || "00:00:00";
+        document.getElementById("stSaldiri").textContent = ist.toplam_saldiri ?? 0;
+        document.getElementById("stSaatlik").textContent = ist.saatlik ?? 0;
+        document.getElementById("stPaket").textContent = ist.enerji_paketi ?? 0;
+        document.getElementById("stSon").textContent = ist.son_saldiri || "—";
+        document.getElementById("stEnerji").textContent = ist.enerji ?? 100;
+
+        // Tek Satır Özet
+        const ozet = data.ozet || {};
+        aktifAltGorev = ozet.aktif_alt_gorev || "";
+        const sEl = document.getElementById("summaryStrip");
+        const elmasMetin = (ist.elmas !== null && ist.elmas !== undefined) ? Number(ist.elmas).toLocaleString("tr-TR") : "—";
+        sEl.innerHTML =
+          `Ekran: <strong>${ozet.ekran || "—"}</strong> · ` +
+          `Elmas: <strong>${elmasMetin}</strong> · ` +
+          `Takımlar: <strong>${ozet.takim || "1"}</strong> · ` +
+          `Yürüyüş: <strong>${ozet.yuruyus || "Beklemede"}</strong> · ` +
+          `Kamyon: <strong>${ozet.kamyon || "UR, SSR"}</strong> · ` +
+          `Son iş: <strong>${ozet.son_is || "—"}</strong>`;
+
+        // Atlanan görevler
+        atlananHarita = {};
+        for (const item of (data.atlanan_gorevler || [])) {
+          atlananHarita[item.kod] = item.kalan_sn;
+        }
+        atlananListesiCiz(data.atlanan_gorevler || []);
+
+        // Günlükler
+        sonGunlukler = data.gunlukler || [];
+        gunlukleriCiz();
+
+        // İlk ayar yüklemesi
+        if (!ayarlarYuklendi && data.ayarlar) {
+          ayarlarYuklendi = true;
+          const a = data.ayarlar;
+          document.getElementById("inpAdb").value = data.adb_hedefi || "android-oyun:5555";
+          if (Array.isArray(a.aktif_gorevler)) {
+            seciliGorevler = new Set(a.aktif_gorevler);
+          }
+          if (a.dongu) {
+            document.getElementById("cmbMod").value = a.dongu.varsayilan_mod || "Seçili Görevler";
+            document.getElementById("spnBirlik").value = a.dongu.birlik_sayisi || 1;
+            document.getElementById("spnTur").value = a.dongu.ralli_turu || 2;
+            document.getElementById("spnSavasTur").value = a.dongu.ittifak_savasi_turu || 4;
+            document.getElementById("spnBekleDongu").value = a.dongu.dongu_arasi_bekleme_sn || 60;
+            document.getElementById("spnEnerjiEsigi").value = a.dongu.enerji_esigi ?? 20;
+            document.getElementById("spnElmasEsigi").value = a.dongu.elmas_esigi ?? 100;
+            document.getElementById("spnPaketSiniri").value = a.dongu.oturum_paket_siniri ?? 0;
+            document.getElementById("chkAnlik").checked = a.dongu.bosta_anlik_izleme !== false;
+          }
+          if (a.goru) {
+            document.getElementById("cmbOcr").value = a.goru.ocr_tercihi || "otomatik";
+            document.getElementById("spnEsik").value = a.goru.varsayilan_esik ?? 0.78;
+          }
+          if (a.kurallar) {
+            const k = a.kurallar.kamyon_hedef_kalite || ["UR", "SSR"];
+            document.getElementById("cmbKamyon").value = (k.length === 1 && k[0] === "UR") ? "UR" : "UR,SSR";
+            document.getElementById("chkRadar").checked = a.kurallar.radar_vs_gunu_sakla !== false;
+            document.getElementById("chkKalkanKoruma").checked = a.kurallar.acil_kalkan_korumasi !== false;
+            document.getElementById("chkKalkan").checked = Boolean(a.kurallar.acil_kalkan_otomatik_ac);
+            document.getElementById("chkHata").checked = a.kurallar.hata_ekrani_kaydet !== false;
+          }
+          if (a.zamanlayici) {
+            document.getElementById("chkPatron").checked = Boolean(a.zamanlayici.aranan_patron_aktif);
+            const saatler = a.zamanlayici.aranan_patron_saatleri || ["06:00", "14:00", "22:00"];
+            document.getElementById("inpPatronSaatleri").value = saatler.join(", ");
+          }
+          if (a.bildirim) {
+            document.getElementById("chkBildAktif").checked = Boolean(a.bildirim.aktif);
+            document.getElementById("inpTgToken").value = a.bildirim.telegram_token || "";
+            document.getElementById("inpTgChat").value = a.bildirim.telegram_chat_id || "";
+            document.getElementById("inpWebhook").value = a.bildirim.webhook_url || "";
+            document.getElementById("chkBildSaldiri").checked = a.bildirim.saldiri_uyarisi !== false;
+            document.getElementById("chkBildHata").checked = a.bildirim.hata_durumu !== false;
+            document.getElementById("chkBildPatron").checked = a.bildirim.patron_ve_kazi !== false;
+          }
+        }
+        gorevListesiCiz();
+      } catch (err) {
+        document.getElementById("chipAdb").className = "status-chip err";
+        document.getElementById("txtAdb").textContent = "SUNUCU YOK";
+      }
+    }
+
+    async function onerilenUygula() {
+      seciliGorevler = new Set(onerilenler);
+      gorevListesiCiz();
+      await api("api/ayarlar", { aktif_gorevler: Array.from(seciliGorevler) });
+      bildirim("Önerilen tam otomatik gelişim görevleri seçildi ve kaydedildi");
+    }
+
+    async function adbBaglan() {
+      const hedef = document.getElementById("inpAdb").value.trim();
+      const { ok, data } = await api("api/adb_baglan", { hedef });
+      if (ok) {
+        bildirim(data.ok ? `ADB bağlandı: ${data.hedef}` : (data.hata || "ADB bağlanamadı"), !data.ok);
+        durumGuncelle();
+      }
+    }
+
+    function ayarGovdesiniTopla() {
+      return {
+        adb_hedefi: document.getElementById("inpAdb").value.trim(),
+        aktif_gorevler: Array.from(seciliGorevler),
+        varsayilan_mod: document.getElementById("cmbMod").value,
+        birlik_sayisi: Number(document.getElementById("spnBirlik").value),
+        ralli_turu: Number(document.getElementById("spnTur").value),
+        ittifak_savasi_turu: Number(document.getElementById("spnSavasTur").value),
+        dongu_arasi_bekleme_sn: Number(document.getElementById("spnBekleDongu").value),
+        enerji_esigi: Number(document.getElementById("spnEnerjiEsigi").value),
+        elmas_esigi: Number(document.getElementById("spnElmasEsigi").value),
+        oturum_paket_siniri: Number(document.getElementById("spnPaketSiniri").value),
+        bosta_anlik_izleme: document.getElementById("chkAnlik").checked,
+        radar_vs_gunu_sakla: document.getElementById("chkRadar").checked,
+        hata_ekrani_kaydet: document.getElementById("chkHata").checked,
+        ocr_tercihi: document.getElementById("cmbOcr").value,
+        varsayilan_esik: Number(document.getElementById("spnEsik").value),
+        kamyon_hedef_kalite: document.getElementById("cmbKamyon").value.split(","),
+        aranan_patron_aktif: document.getElementById("chkPatron").checked,
+        aranan_patron_saatleri: document.getElementById("inpPatronSaatleri").value,
+        acil_kalkan_korumasi: document.getElementById("chkKalkanKoruma").checked,
+        acil_kalkan_otomatik_ac: document.getElementById("chkKalkan").checked,
+        bildirim: {
+          aktif: document.getElementById("chkBildAktif").checked,
+          telegram_token: document.getElementById("inpTgToken").value.trim(),
+          telegram_chat_id: document.getElementById("inpTgChat").value.trim(),
+          webhook_url: document.getElementById("inpWebhook").value.trim(),
+          saldiri_uyarisi: document.getElementById("chkBildSaldiri").checked,
+          hata_durumu: document.getElementById("chkBildHata").checked,
+          patron_ve_kazi: document.getElementById("chkBildPatron").checked
+        }
+      };
+    }
+
+    async function ayarlariKaydet(sessiz = false) {
+      const { ok } = await api("api/ayarlar", ayarGovdesiniTopla());
+      if (ok && !sessiz) bildirim("Tüm ayarlar kaydedildi");
+      return ok;
+    }
+
+    async function donguBaslat() {
+      await ayarlariKaydet(true);
+      const { ok, data } = await api("api/baslat", {});
+      if (ok) bildirim(data.mesaj || "Başlatıldı");
+      durumGuncelle();
+    }
+
+    async function duraklat() {
+      const { ok, data } = await api("api/duraklat", {});
+      if (ok) bildirim(data.mesaj || "Durum güncellendi");
+      durumGuncelle();
+    }
+
+    async function durdur() {
+      await api("api/durdur", {});
+      bildirim("Durdurma sinyali gönderildi");
+      durumGuncelle();
+    }
+
+    async function acilDur() {
+      await api("api/durdur", {});
+      bildirim("ACİL DUR: Tüm işlemler durduruldu!", true);
+      durumGuncelle();
+    }
+
+    async function suAnkiIsiAtla() {
+      const { ok, data } = await api("api/atla", {});
+      if (ok) bildirim(data.mesaj || "Görev 30 dk atlandı");
+      durumGuncelle();
+    }
+
+    async function gorevCalistir(kod) {
+      await ayarlariKaydet(true);
+      const { ok, data } = await api("api/gorev", { kod });
+      if (ok) bildirim(data.mesaj || "Görev başlatıldı");
+      durumGuncelle();
+    }
+
+    async function bakim(islem) {
+      const { ok, data } = await api("api/bakim", { islem });
+      if (ok && data.mesaj) bildirim(data.mesaj);
+      durumGuncelle();
+    }
+
+    async function gunlukTemizle() {
+      await api("api/gunluk_temizle", {});
+      sonGunlukler = [];
+      gunlukleriCiz();
+      bildirim("Günlük temizlendi");
+    }
+
+    async function bildirimTest() {
+      await ayarlariKaydet(true);
+      const { ok, data } = await api("api/bildirim_test", {});
+      if (ok) bildirim(data.mesaj || "Test bildirimi gönderildi");
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "F12") {
+        e.preventDefault();
+        acilDur();
+      }
+    });
+
+    gorevListesiCiz();
+    durumGuncelle();
+    setInterval(durumGuncelle, 1400);
+  </script>
+</body>
+</html>

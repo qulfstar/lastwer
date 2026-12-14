@@ -1,0 +1,83 @@
+import threading
+import cv2
+import numpy as np
+from gorevler.temel_gorev import TemelGorev
+
+_GUNLUK_KILIT = threading.Lock()
+
+
+class VipVeMagaza(TemelGorev):
+    ad = "VIP & Günlük Görevler"
+
+    def _gunluk_ekraninda_mi(self, kare) -> bool:
+        if kare is None:
+            return False
+        return bool(
+            self.ocr.metin_bul(
+                kare,
+                ["Sonraki Yenileme", "Günlük Görev Puanları", "Günlük Görevler", "Ana Görev", "Geliştirme Görevi"],
+                bolge="ust",
+                kontrast_yedek=True,
+            )[0]
+        )
+
+    def _gunluk_penceresi_ac(self) -> bool:
+        kare = self.adb.ekran_goruntusu_al(zorla=True)
+        if not self._gunluk_ekraninda_mi(kare):
+            self.sifirla.ana_ekrana_don(3)
+            self.girdi.oran_dokun(0.06, 0.86, "[GÜNLÜK] Sarı telsiz (Günlük Görevler) ikonu")
+            self.bekle(1.8, 2.2)
+            kare = self.adb.ekran_goruntusu_al(zorla=True)
+            if not self._gunluk_ekraninda_mi(kare):
+                return False
+
+        # Gunluk Gorevler sekmesi acik degilse sag ustteki sekmeye gec -> (0.81, 0.10)
+        if not self.ocr.metin_bul(kare, ["Sonraki Yenileme", "Günlük Görev Puanları"], bolge="ust", kontrast_yedek=False)[0]:
+            self.girdi.oran_dokun(0.81, 0.10, "[GÜNLÜK] Günlük Görevler sekmesi")
+            self.bekle(1.4, 1.8)
+        return True
+
+    def _yesil_al_ve_sandiklari_topla(self) -> int:
+        toplanan = 0
+        kare = self.adb.ekran_goruntusu_al(zorla=True)
+        if kare is None:
+            return 0
+        h, w = kare.shape[:2]
+
+        # 1) Sag sutundaki tum yesil "Al" butonlarini topla
+        for _ in range(10):
+            if not self.aktif_mi():
+                break
+            kare_l = self.adb.ekran_goruntusu_al(zorla=True)
+            if kare_l is None:
+                break
+            sag_roi = kare_l[int(h * 0.34):int(h * 0.88), int(w * 0.70):int(w * 0.96)]
+            al_konum = None
+            if sag_roi.size > 0:
+                hsv = cv2.cvtColor(sag_roi, cv2.COLOR_BGR2HSV)
+                yesil = cv2.inRange(hsv, np.array([38, 100, 100]), np.array([86, 255, 255]))
+                konturlar, _ = cv2.findContours(yesil, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+                for k in konturlar:
+                    if cv2.contourArea(k) >= int(w * h * 0.0025):
+                        bx, by, bw, bh = cv2.boundingRect(k)
+                        if bw >= int(w * 0.12) and bh >= int(h * 0.025):
+                            al_konum = (int(w * 0.70) + bx + bw // 2, int(h * 0.34) + by + bh // 2)
+                            break
+            if not al_konum:
+                break
+            self.girdi.dokun(al_konum[0], al_konum[1], "[GÜNLÜK] Tamamlanan görev ödülü (Al)")
+            toplanan += 1
+            self.bekle(1.0, 1.3)
+
+        # 2) Ustteki 40, 80, 120, 160, 200 aktiflik sandiklarina tikla (sadece ekran acilirsa odul alindi say)
+        for ox in (0.28, 0.43, 0.58, 0.73, 0.88):
+            if not self.aktif_mi():
+                break
+            self.girdi.oran_dokun(ox, 0.25, "[GÜNLÜK] Aktiflik sandığı kontrol ediliyor")
+            self.bekle(0.9, 1.2)
+            kare_s = self.adb.ekran_goruntusu_al(zorla=True)
+            if kare_s is not None and not self.ocr.metin_bul(kare_s, ["Sonraki Yenileme", "Günlük Görev Puanları"], bolge="ust", kontrast_yedek=False)[0]:
+                self.girdi.oran_dokun(0.50, 0.85, "[GÜNLÜK] Sandık ödülü alındı")
+                toplanan += 1
+                self.bekle(0.9, 1.2)
+        return toplanan
